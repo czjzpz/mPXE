@@ -33,6 +33,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/ansiesc.h>
 #include <ipxe/job.h>
 #include <ipxe/monojob.h>
+#include <ipxe/gfx.h>
 #include <ipxe/timer.h>
 
 /** @file
@@ -78,10 +79,13 @@ static void monojob_clear ( size_t len ) {
  *
  * @v string		Job description to display, or NULL to be silent
  * @v timeout		Timeout period, in ticks (0=indefinite)
+ * @v duration		Maximum elapsed time, in ticks (0=indefinite)
  * @ret rc		Job final status code
  */
-int monojob_wait ( const char *string, unsigned long timeout ) {
+static int monojob_wait_timed ( const char *string, unsigned long timeout,
+				unsigned long duration ) {
 	struct job_progress progress;
+	unsigned long start;
 	unsigned long last_check;
 	unsigned long last_progress;
 	unsigned long last_display;
@@ -98,8 +102,12 @@ int monojob_wait ( const char *string, unsigned long timeout ) {
 
 	if ( string )
 		printf ( "%s...", string );
+#ifdef GFX_UI
+	if ( string )
+		gfx_job_begin ( string );
+#endif
 	monojob_rc = -EINPROGRESS;
-	last_check = last_progress = last_display = currticks();
+	start = last_check = last_progress = last_display = currticks();
 	while ( monojob_rc == -EINPROGRESS ) {
 
 		/* Allow job to progress */
@@ -121,6 +129,10 @@ int monojob_wait ( const char *string, unsigned long timeout ) {
 				monojob_rc = -ECANCELED;
 				break;
 			}
+#ifdef GFX_UI
+			if ( string )
+				gfx_job_key ( key, now );
+#endif
 		}
 
 		/* Monitor progress */
@@ -130,10 +142,15 @@ int monojob_wait ( const char *string, unsigned long timeout ) {
 		if ( completed != progress.completed )
 			last_progress = now;
 		completed = progress.completed;
+#ifdef GFX_UI
+		if ( string )
+			gfx_job_update ( &progress, now );
+#endif
 
 		/* Check for timeout, if applicable */
 		elapsed = ( now - last_progress );
-		if ( timeout && ( elapsed >= timeout ) ) {
+		if ( ( timeout && elapsed >= timeout ) ||
+		     ( duration && ( now - start ) >= duration ) ) {
 			monojob_rc = ( ongoing_rc ? ongoing_rc : -ETIMEDOUT );
 			break;
 		}
@@ -182,5 +199,17 @@ int monojob_wait ( const char *string, unsigned long timeout ) {
 		}
 	}
 
+#ifdef GFX_UI
+	if ( string )
+		gfx_job_end ( rc );
+#endif
 	return rc;
+}
+
+int monojob_wait ( const char *string, unsigned long timeout ) {
+	return monojob_wait_timed ( string, timeout, 0 );
+}
+
+int monojob_wait_deadline ( const char *string, unsigned long duration ) {
+	return monojob_wait_timed ( string, 0, duration );
 }

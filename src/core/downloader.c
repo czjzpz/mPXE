@@ -248,12 +248,14 @@ static struct interface_descriptor downloader_job_desc =
  *
  * @v job		Job control interface
  * @v image		Image to fill with downloaded file
+ * @v limit		Maximum receive buffer length (zero for no limit)
  * @ret rc		Return status code
  *
  * Instantiates a downloader object to download the content of the
  * specified image from its URI.
  */
-int create_downloader ( struct interface *job, struct image *image ) {
+int create_downloader_bounded ( struct interface *job, struct image *image,
+				size_t limit ) {
 	struct downloader *downloader;
 	int rc;
 
@@ -268,6 +270,7 @@ int create_downloader ( struct interface *job, struct image *image ) {
 		    &downloader->refcnt );
 	downloader->image = image_get ( image );
 	xferbuf_image_init ( &downloader->buffer, image );
+	downloader->buffer.limit = limit;
 
 	/* Instantiate child objects and attach to our interfaces */
 	if ( ( rc = xfer_open_uri ( &downloader->xfer, image->uri ) ) != 0 )
@@ -282,4 +285,8 @@ int create_downloader ( struct interface *job, struct image *image ) {
 	downloader_finished ( downloader, rc );
 	ref_put ( &downloader->refcnt );
 	return rc;
+}
+
+int create_downloader ( struct interface *job, struct image *image ) {
+	return create_downloader_bounded ( job, image, 0 );
 }

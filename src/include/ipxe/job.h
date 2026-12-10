@@ -29,6 +29,8 @@ struct job_progress {
 	 * account before calculating @c completed/total.
 	 */
 	unsigned long total;
+	/** The reported total and completed counts are byte counts */
+	int verified_total;
 	/** Message (optional) */
 	char message[32];
 };

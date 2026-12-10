@@ -113,6 +113,7 @@ FILE_SECBOOT ( PERMITTED );
 #define KEY_DC		KEY_ANSI ( 3, '~' )	/**< Delete */
 #define KEY_PPAGE	KEY_ANSI ( 5, '~' )	/**< Page up */
 #define KEY_NPAGE	KEY_ANSI ( 6, '~' )	/**< Page down */
+#define KEY_F2		KEY_ANSI ( 12, '~' )	/**< F2 */
 #define KEY_F5		KEY_ANSI ( 15, '~' )	/**< F5 */
 #define KEY_F6		KEY_ANSI ( 17, '~' )	/**< F6 */
 #define KEY_F7		KEY_ANSI ( 18, '~' )	/**< F7 */

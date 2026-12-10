@@ -260,6 +260,7 @@ static const char *ansi_sequences[] = {
 	[SCAN_DELETE] = "[3~",
 	[SCAN_PAGE_UP] = "[5~",
 	[SCAN_PAGE_DOWN] = "[6~",
+	[SCAN_F2] = "[12~",
 	[SCAN_F5] = "[15~",
 	[SCAN_F6] = "[17~",
 	[SCAN_F7] = "[18~",

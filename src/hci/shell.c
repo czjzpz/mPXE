@@ -33,6 +33,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/command.h>
 #include <ipxe/parseopt.h>
 #include <ipxe/shell.h>
+#include <ipxe/gfx.h>
 #include <config/branding.h>
 
 /** @file
@@ -89,6 +90,7 @@ int shell ( void ) {
 
 	/* Read and execute commands */
 	do {
+		gfx_idle();
 		readline_history ( shell_prompt, NULL, &history, 0, &line );
 		if ( line ) {
 			rc = system ( line );

@@ -41,6 +41,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/umalloc.h>
 #include <ipxe/console.h>
 #include <ipxe/fbcon.h>
+#include <ipxe/gfx.h>
 
 /**
  * Calculate raw colour value
@@ -461,6 +462,11 @@ static struct ansiesc_handler fbcon_ansiesc_handlers[] = {
 void fbcon_putchar ( struct fbcon *fbcon, int character ) {
 	struct fbcon_text_cell *cell;
 
+#ifdef GFX_UI
+	if ( gfx_owns ( fbcon ) )
+		return;
+#endif
+
 	/* Intercept ANSI escape sequences */
 	character = ansiesc_process ( &fbcon->ctx, character );
 	if ( character < 0 )
@@ -726,6 +732,11 @@ int fbcon_init ( struct fbcon *fbcon, void *start,
 	/* Update console width and height */
 	console_set_size ( fbcon->character.width, fbcon->character.height );
 
+#ifdef GFX_UI
+	if ( config->graphics )
+		gfx_attach ( fbcon );
+#endif
+
 	return 0;
 
 	ufree ( fbcon->picture.start );
@@ -744,6 +755,21 @@ int fbcon_init ( struct fbcon *fbcon, void *start,
  */
 void fbcon_fini ( struct fbcon *fbcon ) {
 
+#ifdef GFX_UI
+	gfx_detach ( fbcon );
+#endif
 	ufree ( fbcon->text.cells );
 	ufree ( fbcon->picture.start );
 }
+
+#ifdef GFX_UI
+/** Restore text after the graphical presenter releases the surface. */
+void fbcon_resume ( struct fbcon *fbcon ) {
+	if ( fbcon->picture.start )
+		memcpy ( fbcon->start, fbcon->picture.start, fbcon->len );
+	else
+		memset ( fbcon->start, 0, fbcon->len );
+	fbcon_redraw ( fbcon );
+	fbcon_draw_cursor ( fbcon, fbcon->show_cursor );
+}
+#endif

@@ -291,6 +291,9 @@ REQUIRE_OBJECT ( ping_cmd );
 #ifdef CONSOLE_CMD
 REQUIRE_OBJECT ( console_cmd );
 #endif
+#ifdef GFX_UI
+REQUIRE_OBJECT ( gfx_cmd );
+#endif
 #ifdef IPSTAT_CMD
 REQUIRE_OBJECT ( ipstat_cmd );
 #endif

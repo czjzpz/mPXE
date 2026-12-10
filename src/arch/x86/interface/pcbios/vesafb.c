@@ -37,6 +37,7 @@ FILE_LICENCE ( GPL2_OR_LATER_OR_UBDL );
 #include <ipxe/io.h>
 #include <ipxe/ansicol.h>
 #include <ipxe/fbcon.h>
+#include <ipxe/gfx.h>
 #include <ipxe/vesafb.h>
 #include <config/console.h>
 
@@ -357,7 +358,7 @@ static int vesafb_set_mode ( unsigned int mode_number ) {
  */
 static int vesafb_select_mode ( const uint16_t *mode_numbers,
 				unsigned int min_width, unsigned int min_height,
-				unsigned int min_bpp ) {
+				unsigned int min_bpp, int exact ) {
 	struct vbe_mode_info *mode = &vbe_buf.mode;
 	int best_mode_number = -ENOENT;
 	unsigned int best_score = INT_MAX;
@@ -392,6 +393,9 @@ static int vesafb_select_mode ( const uint16_t *mode_numbers,
 		     ( mode->bits_per_pixel < min_bpp ) ) {
 			continue;
 		}
+		if ( exact && ( ( mode->x_resolution != min_width ) ||
+				( mode->y_resolution != min_height ) ) )
+			continue;
 
 		/* Select this mode if it has the best (i.e. lowest)
 		 * score.  We choose the scoring system to favour
@@ -441,6 +445,9 @@ static void vesafb_restore ( void ) {
 static int vesafb_init ( struct console_configuration *config ) {
 	uint32_t discard_b;
 	uint16_t *mode_numbers;
+#ifdef GFX_UI
+	size_t aperture;
+#endif
 	int mode_number;
 	int rc;
 
@@ -454,10 +461,15 @@ static int vesafb_init ( struct console_configuration *config ) {
 	if ( ( rc = vesafb_mode_list ( &mode_numbers ) ) != 0 )
 		goto err_mode_list;
 
+#ifdef GFX_UI
+	aperture = ( ( ( size_t ) vbe_buf.controller.total_memory ) << 16 );
+#endif
+
 	/* Select mode */
 	if ( ( mode_number = vesafb_select_mode ( mode_numbers, config->width,
 						  config->height,
-						  config->depth ) ) < 0 ) {
+						  config->depth,
+						  config->exact ) ) < 0 ) {
 		rc = mode_number;
 		goto err_select_mode;
 	}
@@ -470,6 +482,12 @@ static int vesafb_init ( struct console_configuration *config ) {
 	vesafb_font();
 
 	/* Initialise frame buffer console */
+#ifdef GFX_UI
+	if ( config->graphics &&
+	     ( ( rc = gfx_validate ( phys_to_virt ( vesafb.start ), aperture,
+				     &vesafb.pixel, &vesafb.map ) ) != 0 ) )
+		goto err_fbcon_init;
+#endif
 	if ( ( rc = fbcon_init ( &vesafb.fbcon, phys_to_virt ( vesafb.start ),
 				 &vesafb.pixel, &vesafb.map, &vesafb.font,
 				 config ) ) != 0 )

@@ -371,6 +371,8 @@ enum http_response_flags {
 	HTTP_RESPONSE_CONTENT_LEN = 0x0002,
 	/** Transaction may be retried on failure */
 	HTTP_RESPONSE_RETRY = 0x0004,
+	/** Content length is an unambiguous decimal byte count */
+	HTTP_RESPONSE_EXACT_LEN = 0x0008,
 };
 
 /** An HTTP response header */

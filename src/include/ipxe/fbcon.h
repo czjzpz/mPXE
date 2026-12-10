@@ -155,6 +155,7 @@ extern int fbcon_init ( struct fbcon *fbcon, void *start,
 			struct fbcon_font *font,
 			struct console_configuration *config );
 extern void fbcon_fini ( struct fbcon *fbcon );
+extern void fbcon_resume ( struct fbcon *fbcon );
 extern void fbcon_putchar ( struct fbcon *fbcon, int character );
 
 #endif /* _IPXE_FBCON_H */

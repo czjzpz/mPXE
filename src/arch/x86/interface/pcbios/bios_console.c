@@ -314,6 +314,7 @@ static const struct bios_key bios_keys[] = {
 	BIOS_KEY ( 0x4f, KEY_END ),
 	BIOS_KEY ( 0x49, KEY_PPAGE ),
 	BIOS_KEY ( 0x51, KEY_NPAGE ),
+	BIOS_KEY ( 0x3c, KEY_F2 ),
 	BIOS_KEY ( 0x3f, KEY_F5 ),
 	BIOS_KEY ( 0x40, KEY_F6 ),
 	BIOS_KEY ( 0x41, KEY_F7 ),

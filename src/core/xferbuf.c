@@ -103,6 +103,9 @@ void xferbuf_free ( struct xfer_buffer *xferbuf ) {
 static int xferbuf_ensure_size ( struct xfer_buffer *xferbuf, size_t len ) {
 	int rc;
 
+	if ( xferbuf->limit && len > xferbuf->limit )
+		return -ENOSPC;
+
 	/* Record maximum required size */
 	if ( len > xferbuf->max )
 		xferbuf->max = len;
@@ -208,6 +211,12 @@ int xferbuf_deliver ( struct xfer_buffer *xferbuf, struct io_buffer *iobuf,
 	pos = xferbuf->pos;
 	if ( meta->flags & XFER_FL_ABS_OFFSET )
 		pos = 0;
+	if ( xferbuf->limit &&
+	     ( pos > xferbuf->limit ||
+	       ( ( size_t ) meta->offset ) > ( xferbuf->limit - pos ) ) ) {
+		rc = -ENOSPC;
+		goto done;
+	}
 	pos += meta->offset;
 
 	/* Write data to buffer */

@@ -39,6 +39,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/ansicol.h>
 #include <ipxe/jumpscroll.h>
 #include <ipxe/dynui.h>
+#include <ipxe/gfx.h>
 
 /* Screen layout */
 #define TITLE_ROW	1U
@@ -58,6 +59,9 @@ struct menu_ui {
 	unsigned long timeout;
 	/** Post-activity timeout (0=indefinite) */
 	unsigned long retimeout;
+#ifdef GFX_UI
+	int graphical;
+#endif
 };
 
 /**
@@ -164,12 +168,21 @@ static int menu_loop ( struct menu_ui *ui, struct dynamic_item **selected ) {
 	int key;
 	int chosen = 0;
 	int rc = 0;
+#ifdef GFX_UI
+	unsigned long before;
+	unsigned long start;
+	unsigned long elapsed;
+#endif
 
 	do {
 		/* Record current selection */
 		previous = ui->scroll.current;
 
 		/* Calculate timeout as remainder of current second */
+#ifdef GFX_UI
+		before = ui->timeout;
+		start = ( ui->graphical ? currticks() : 0 );
+#endif
 		timeout = ( ui->timeout % TICKS_PER_SEC );
 		if ( ( timeout == 0 ) && ( ui->timeout != 0 ) )
 			timeout = TICKS_PER_SEC;
@@ -182,6 +195,15 @@ static int menu_loop ( struct menu_ui *ui, struct dynamic_item **selected ) {
 			/* Choose default if we finally time out */
 			if ( ui->timeout == 0 )
 				chosen = 1;
+#ifdef GFX_UI
+		} else if ( ui->graphical && key == KEY_F2 &&
+			    ! dynui_shortcut ( ui->dynui, key, ui->scroll.current ) ) {
+			elapsed = ( currticks() - start );
+			ui->timeout = ( before > elapsed ? ( before - elapsed ) : 0 );
+			if ( before && ! ui->timeout )
+				chosen = 1;
+			gfx_diagnostics();
+#endif
 		} else {
 			/* Reset timeout after activity */
 			ui->timeout = ui->retimeout;
@@ -223,6 +245,12 @@ static int menu_loop ( struct menu_ui *ui, struct dynamic_item **selected ) {
 		}
 
 		/* Redraw selection if necessary */
+#ifdef GFX_UI
+		if ( ui->graphical ) {
+			jump_scroll ( &ui->scroll );
+			gfx_menu_draw ( &ui->scroll, ui->timeout );
+		} else
+#endif
 		if ( ( ui->scroll.current != previous ) || ( timeout != 0 ) ) {
 			draw_menu_item ( ui, previous );
 			if ( jump_scroll ( &ui->scroll ) )
@@ -258,6 +286,9 @@ int show_menu ( struct dynamic_ui *dynui, unsigned long timeout,
 	char buf[ MENU_COLS + 1 /* NUL */ ];
 	int named_count = 0;
 	int rc;
+#ifdef GFX_UI
+	unsigned int rows;
+#endif
 
 	/* Initialise UI */
 	memset ( &ui, 0, sizeof ( ui ) );
@@ -290,6 +321,18 @@ int show_menu ( struct dynamic_ui *dynui, unsigned long timeout,
 	}
 
 	/* Initialise screen */
+#ifdef GFX_UI
+	rows = gfx_menu_begin ( dynui );
+	if ( rows ) {
+		ui.graphical = 1;
+		ui.scroll.rows = rows;
+		jump_scroll ( &ui.scroll );
+		gfx_menu_draw ( &ui.scroll, ui.timeout );
+		rc = menu_loop ( &ui, selected );
+		gfx_idle();
+		return rc;
+	}
+#endif
 	initscr();
 	start_color();
 	color_set ( CPAIR_NORMAL, NULL );

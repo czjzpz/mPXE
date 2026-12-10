@@ -895,6 +895,18 @@ CFLAGS_debug += $(if $(DBGCOL_MAX),-DDBGCOL_MAX=$(DBGCOL_MAX))
 
 # deps_template : generate dependency list for a given source file
 #
+ifeq ($(CONFIG),graphical)
+GFX_FONTS := fonts/inter/Inter-Regular.ttf fonts/inter/Inter-SemiBold.ttf
+GFX_FONT_DATA := $(BIN)/gfx_font_data.h
+CFLAGS_gfx_font += -DGFX_FONT_INC='"$(abspath $(GFX_FONT_DATA))"'
+$(GFX_FONT_DATA) : util/genfont.py $(GFX_FONTS)
+	$(Q)$(MKDIR) -p $(dir $@)
+	$(Q)python3 $< $(GFX_FONTS) $@.tmp
+	$(Q)mv $@.tmp $@
+$(BIN)/gfx_font.o $(BIN)/deps/core/gfx_font.c.d : $(GFX_FONT_DATA)
+CLEANUP += $(GFX_FONT_DATA)
+endif
+
 # $(1) is the full path to the source file (e.g. "drivers/net/rtl8139.c")
 #
 define deps_template_file

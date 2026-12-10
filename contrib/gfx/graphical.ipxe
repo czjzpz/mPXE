@@ -1,0 +1,13 @@
+#!ipxe
+gfx init || goto network
+gfx theme --name Netboot ||
+gfx splash --title Netboot ||
+gfx status --text "Requesting network configuration" ||
+:network
+dhcp || goto failure
+gfx asset logo http://10.0.2.2:8000/logo.png ||
+chain http://10.0.2.2:8000/menu.ipxe || goto failure
+exit
+:failure
+echo Boot failed
+shell

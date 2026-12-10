@@ -41,10 +41,16 @@ FILE_SECBOOT ( PERMITTED );
  * The PNG format is defined in RFC 2083.
  */
 
+struct png_limits {
+	unsigned int width, height;
+	size_t decoded, scratch;
+};
+
 /** PNG context */
 struct png_context {
 	/** Offset within image */
 	size_t offset;
+	const struct png_limits *limits;
 
 	/** Pixel buffer */
 	struct pixel_buffer *pixbuf;
@@ -211,6 +217,8 @@ static int png_image_header ( struct image *image, struct png_context *png,
 	size_t scanline_len;
 	size_t pass_len;
 	unsigned int pass;
+	unsigned int width;
+	unsigned int height;
 
 	/* Sanity check */
 	if ( len != sizeof ( *ihdr ) ) {
@@ -248,8 +256,14 @@ static int png_image_header ( struct image *image, struct png_context *png,
 	}
 
 	/* Allocate pixel buffer */
-	png->pixbuf = alloc_pixbuf ( ntohl ( ihdr->width ),
-				     ntohl ( ihdr->height ) );
+	width = ntohl ( ihdr->width );
+	height = ntohl ( ihdr->height );
+	if ( png->limits &&
+	     ( ! width || ! height || width > png->limits->width ||
+	       height > png->limits->height ||
+	       height > ( png->limits->decoded / sizeof ( uint32_t ) / width ) ) )
+		return -ENOSPC;
+	png->pixbuf = alloc_pixbuf ( width, height );
 	if ( ! png->pixbuf ) {
 		DBGC ( image, "PNG %s could not allocate pixel buffer\n",
 		       image->name );
@@ -295,6 +309,8 @@ static int png_image_header ( struct image *image, struct png_context *png,
 	}
 
 	/* Allocate raw data buffer */
+	if ( png->limits && png->raw.len > png->limits->scratch )
+		return -ENOSPC;
 	png->raw.data = umalloc ( png->raw.len );
 	if ( ! png->raw.data ) {
 		DBGC ( image, "PNG %s could not allocate data buffer\n",
@@ -899,7 +915,8 @@ static int png_chunk ( struct image *image, struct png_context *png,
  * @v pixbuf		Pixel buffer to fill in
  * @ret rc		Return status code
  */
-static int png_pixbuf ( struct image *image, struct pixel_buffer **pixbuf ) {
+static int png_decode ( struct image *image, struct pixel_buffer **pixbuf,
+			const struct png_limits *limits ) {
 	struct png_context *png;
 	const struct png_chunk_header *header;
 	const struct png_chunk_footer *footer;
@@ -914,6 +931,7 @@ static int png_pixbuf ( struct image *image, struct pixel_buffer **pixbuf ) {
 		goto err_alloc;
 	}
 	png->offset = sizeof ( struct png_signature );
+	png->limits = limits;
 	deflate_init ( &png->deflate, DEFLATE_ZLIB );
 
 	/* Process chunks */
@@ -997,6 +1015,21 @@ static int png_probe ( struct image *image ) {
 	}
 
 	return 0;
+}
+
+static int png_pixbuf ( struct image *image, struct pixel_buffer **pixbuf ) {
+	return png_decode ( image, pixbuf, NULL );
+}
+
+int png_pixbuf_bounded ( struct image *image, struct pixel_buffer **pixbuf,
+			 unsigned int width, unsigned int height,
+			 size_t decoded, size_t scratch ) {
+	const struct png_limits limits = { width, height, decoded, scratch };
+	int rc;
+
+	if ( ( rc = png_probe ( image ) ) != 0 )
+		return rc;
+	return png_decode ( image, pixbuf, &limits );
 }
 
 /** PNG image type */

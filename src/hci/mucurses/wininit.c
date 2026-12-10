@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <curses.h>
+#include <ipxe/gfx.h>
 
 /** @file
  *
@@ -16,6 +17,7 @@ FILE_SECBOOT ( PERMITTED );
  * @ret *win	return pointer to stdscr
  */
 WINDOW *initscr ( void ) {
+	gfx_idle();
 	/* determine console size */
 	/* initialise screen */
 	stdscr->scr->init( stdscr->scr );

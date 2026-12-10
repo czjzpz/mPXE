@@ -38,6 +38,8 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/umalloc.h>
 #include <ipxe/uri.h>
 #include <ipxe/image.h>
+#include <ipxe/gfx.h>
+#include <ipxe/script.h>
 
 /** @file
  *
@@ -487,6 +489,12 @@ int image_exec ( struct image *image ) {
 	unregister_image ( image );
 
 	/* Try executing the image */
+#ifdef GFX_UI
+	if ( image->type != &script_image_type ) {
+		gfx_idle();
+		gfx_assets_clear();
+	}
+#endif
 	if ( ( rc = image->type->exec ( image ) ) != 0 ) {
 		DBGC ( image, "IMAGE %s could not execute: %s\n",
 		       image->name, strerror ( rc ) );

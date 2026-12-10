@@ -15,5 +15,6 @@ struct interface;
 extern struct interface monojob;
 
 extern int monojob_wait ( const char *string, unsigned long timeout );
+extern int monojob_wait_deadline ( const char *string, unsigned long duration );
 
 #endif /* _IPXE_MONOJOB_H */

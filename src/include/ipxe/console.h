@@ -39,6 +39,10 @@ struct console_configuration {
 	unsigned int bottom;
 	/** Background picture, if any */
 	struct pixel_buffer *pixbuf;
+	/** Require the requested pixel dimensions */
+	int exact;
+	/** Initialise the surface for graphical UI ownership */
+	int graphics;
 };
 
 /**

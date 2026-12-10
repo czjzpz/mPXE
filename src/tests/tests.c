@@ -23,6 +23,8 @@
 
 FILE_LICENCE ( GPL2_OR_LATER_OR_UBDL );
 
+#include <ipxe/gfx.h>
+
 /** @file
  *
  * Self-test collection
@@ -62,6 +64,9 @@ REQUIRE_OBJECT ( cms_test );
 REQUIRE_OBJECT ( pnm_test );
 REQUIRE_OBJECT ( deflate_test );
 REQUIRE_OBJECT ( png_test );
+#if defined ( GFX_UI ) && defined ( PLATFORM_linux )
+REQUIRE_OBJECT ( gfx_test );
+#endif
 REQUIRE_OBJECT ( dns_test );
 REQUIRE_OBJECT ( uri_test );
 REQUIRE_OBJECT ( profile_test );

@@ -95,6 +95,8 @@ FILE_SECBOOT ( PERMITTED );
 #define ERRFILE_datauri		       ( ERRFILE_CORE | 0x00360000 )
 #define ERRFILE_dmesg		       ( ERRFILE_CORE | 0x00370000 )
 #define ERRFILE_iort		       ( ERRFILE_CORE | 0x00380000 )
+#define ERRFILE_gfx		       ( ERRFILE_CORE | 0x00390000 )
+#define ERRFILE_gfx_asset	       ( ERRFILE_CORE | 0x003a0000 )
 
 #define ERRFILE_eisa		     ( ERRFILE_DRIVER | 0x00000000 )
 #define ERRFILE_isa		     ( ERRFILE_DRIVER | 0x00010000 )
@@ -461,6 +463,7 @@ FILE_SECBOOT ( PERMITTED );
 #define ERRFILE_tlskey		      ( ERRFILE_OTHER | 0x006e0000 )
 #define ERRFILE_gcm		      ( ERRFILE_OTHER | 0x006f0000 )
 #define ERRFILE_tlsfmt		      ( ERRFILE_OTHER | 0x00700000 )
+#define ERRFILE_gfx_cmd		      ( ERRFILE_OTHER | 0x00710000 )
 
 /** @} */
 

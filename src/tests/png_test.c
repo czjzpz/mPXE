@@ -1944,9 +1944,22 @@ PIX ( original, &png_image_type,
  *
  */
 static void png_test_exec ( void ) {
+	struct pixel_buffer *pixels;
+	int rc;
 
 	/* Original image */
 	pixbuf_ok ( &original );
+	ok ( png_pixbuf_bounded ( original.image, &pixels, original.width - 1,
+				  original.height, original.len, 4096 ) != 0 );
+	ok ( png_pixbuf_bounded ( original.image, &pixels, original.width,
+				  original.height, original.len - 1, 4096 ) != 0 );
+	ok ( png_pixbuf_bounded ( original.image, &pixels, original.width,
+				  original.height, original.len, 1 ) != 0 );
+	rc = png_pixbuf_bounded ( original.image, &pixels, original.width,
+				  original.height, original.len, 4096 );
+	ok ( rc == 0 );
+	if ( rc == 0 )
+		pixbuf_put ( pixels );
 
 	/* All allowed colour type and bit depth combinations */
 	pixbuf_ok ( &ctype_0_1 );

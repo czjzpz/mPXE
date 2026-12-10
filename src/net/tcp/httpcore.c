@@ -59,6 +59,8 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/errortab.h>
 #include <ipxe/efi/efi_path.h>
 #include <ipxe/http.h>
+#include <ipxe/gfx.h>
+#include <ipxe/job.h>
 
 /* Disambiguate the various error causes */
 #define EACCES_401 __einfo_error ( EINFO_EACCES_401 )
@@ -600,8 +602,31 @@ http_efi_describe ( struct http_transaction *http ) {
 	return efi_uri_path ( http->uri );
 }
 
+#ifdef GFX_UI
+/** Report a byte total only for a length-delimited, identity response. */
+static int http_progress ( struct http_transaction *http,
+			   struct job_progress *progress ) {
+	struct http_response *response = &http->response;
+
+	if ( response->status == 200 && ! response->content.encoding &&
+	     response->transfer.encoding == &http_transfer_identity &&
+	     ( response->flags & HTTP_RESPONSE_EXACT_LEN ) &&
+	     response->content.len ) {
+		progress->total = response->content.len;
+		progress->completed = http->len;
+		progress->verified_total = 1;
+		return 0;
+	}
+
+	return job_progress ( &http->content, progress );
+}
+#endif
+
 /** HTTP data transfer interface operations */
 static struct interface_operation http_xfer_operations[] = {
+#ifdef GFX_UI
+	INTF_OP ( job_progress, struct http_transaction *, http_progress ),
+#endif
 	INTF_OP ( block_read, struct http_transaction *, http_block_read ),
 	INTF_OP ( block_read_capacity, struct http_transaction *,
 		  http_block_read_capacity ),
@@ -1459,6 +1484,11 @@ struct http_response_header http_response_connection __http_response_header = {
 static int http_parse_content_length ( struct http_transaction *http,
 				       char *line ) {
 	char *endp;
+#ifdef GFX_UI
+	size_t previous = http->response.content.len;
+	size_t exact = 0;
+	const char *digit = line;
+#endif
 
 	/* Parse length */
 	http->response.content.len = strtoul ( line, &endp, 10 );
@@ -1467,6 +1497,23 @@ static int http_parse_content_length ( struct http_transaction *http,
 		       http, line );
 		return -EINVAL_CONTENT_LENGTH;
 	}
+
+	/* Keep transfer handling unchanged.  The graphical byte count also
+	 * needs a decimal representation without overflow or conflicts.
+	 */
+#ifdef GFX_UI
+	while ( isdigit ( *digit ) &&
+		exact <= ( ( ( size_t ) -1 - ( *digit - '0' ) ) / 10 ) ) {
+		exact = ( exact * 10 ) + ( *(digit++) - '0' );
+	}
+	if ( digit == line || *digit ||
+	     ( ( http->response.flags & HTTP_RESPONSE_CONTENT_LEN ) &&
+	       ( ! ( http->response.flags & HTTP_RESPONSE_EXACT_LEN ) ||
+		 previous != exact ) ) )
+		http->response.flags &= ~HTTP_RESPONSE_EXACT_LEN;
+	else
+		http->response.flags |= HTTP_RESPONSE_EXACT_LEN;
+#endif
 
 	/* Record that we have a content length (since it may be zero) */
 	http->response.flags |= HTTP_RESPONSE_CONTENT_LEN;

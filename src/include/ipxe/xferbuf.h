@@ -25,6 +25,8 @@ struct xfer_buffer {
 	size_t len;
 	/** Maximum required size of data */
 	size_t max;
+	/** Optional upper bound on the allocated data size */
+	size_t limit;
 	/** Current offset within data */
 	size_t pos;
 	/** Data transfer buffer operations */

@@ -176,5 +176,8 @@ enum png_basic_filter_type {
 #define PNG_TYPE_IEND PNG_TYPE ( 'I', 'E', 'N', 'D' )
 
 extern struct image_type png_image_type __image_type ( PROBE_NORMAL );
+extern int png_pixbuf_bounded ( struct image *image, struct pixel_buffer **pixbuf,
+				unsigned int width, unsigned int height,
+				size_t decoded, size_t scratch );
 
 #endif /* _IPXE_PNG_H */

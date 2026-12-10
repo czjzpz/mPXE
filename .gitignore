@@ -1,0 +1,10 @@
+# Python caches and local environments for the font generator and test server.
+__pycache__/
+*.py[co]
+.venv/
+
+# Desktop and editor artifacts.
+.DS_Store
+Desktop.ini
+Thumbs.db
+*.sw[op]

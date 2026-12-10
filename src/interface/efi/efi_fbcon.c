@@ -42,6 +42,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/efi/Protocol/HiiFont.h>
 #include <ipxe/ansicol.h>
 #include <ipxe/fbcon.h>
+#include <ipxe/gfx.h>
 #include <ipxe/console.h>
 #include <ipxe/uaccess.h>
 #include <ipxe/umalloc.h>
@@ -416,7 +417,7 @@ static int efifb_colour_map ( EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *info,
  * @ret mode_number	Mode number, or negative error
  */
 static int efifb_select_mode ( unsigned int min_width, unsigned int min_height,
-			       unsigned int min_bpp ) {
+			       unsigned int min_bpp, int exact ) {
 	EFI_BOOT_SERVICES *bs = efi_systab->BootServices;
 	struct fbcon_colour_map map;
 	EFI_GRAPHICS_OUTPUT_MODE_INFORMATION *info;
@@ -456,6 +457,9 @@ static int efifb_select_mode ( unsigned int min_width, unsigned int min_height,
 		     ( ( ( unsigned int ) bpp ) < min_bpp ) ) {
 			goto err_requirements;
 		}
+		if ( exact && ( ( info->HorizontalResolution != min_width ) ||
+				( info->VerticalResolution != min_height ) ) )
+			goto err_requirements;
 
 		/* Select this mode if it has the best (i.e. lowest)
 		 * score.  We choose the scoring system to favour
@@ -547,7 +551,7 @@ static int efifb_init ( struct console_configuration *config ) {
 
 	/* Select mode */
 	if ( ( mode = efifb_select_mode ( config->width, config->height,
-					  config->depth ) ) < 0 ) {
+					  config->depth, config->exact ) ) < 0 ) {
 		rc = mode;
 		goto err_select_mode;
 	}
@@ -582,6 +586,13 @@ static int efifb_init ( struct console_configuration *config ) {
 	       mode, efifb.pixel.width, efifb.pixel.height, bpp, efifb.start );
 
 	/* Initialise frame buffer console */
+#ifdef GFX_UI
+	if ( config->graphics &&
+	     ( ( rc = gfx_validate ( phys_to_virt ( efifb.start ),
+				     efifb.gop->Mode->FrameBufferSize,
+				     &efifb.pixel, &efifb.map ) ) != 0 ) )
+		goto err_map;
+#endif
 	if ( ( rc = fbcon_init ( &efifb.fbcon, phys_to_virt ( efifb.start ),
 				 &efifb.pixel, &efifb.map, &efifb.font,
 				 config ) ) != 0 )
