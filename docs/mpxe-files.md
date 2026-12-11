@@ -1,5 +1,8 @@
 # Writing `.mpxe` files
 
+To serve a menu and graphical firmware from a Compose host, see the
+[mPXE container guide](../contrib/container/README.md).
+
 A `.mpxe` file defines a boot menu. Each entry has a label and a URI to run
 when selected. Use a companion `#!ipxe` script to configure networking, pass
 kernel arguments, load an initrd, or run conditional logic. Existing iPXE

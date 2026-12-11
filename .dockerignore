@@ -1,0 +1,4 @@
+.git
+src/bin*
+__pycache__
+*.pyc
