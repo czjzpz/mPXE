@@ -1,0 +1,3 @@
+#!ipxe
+echo mPXE script volume is working
+shell

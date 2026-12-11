@@ -1,0 +1,9 @@
+#!mpxe
+theme "willow"
+
+menu {
+  title "Network Boot"
+  item "Test script" {
+    boot "test.ipxe"
+  }
+}

@@ -1,0 +1,10 @@
+services:
+  mpxe:
+    image: ghcr.io/czjzpz/mpxe:latest
+    container_name: mpxe
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      BOOT_SCRIPT: boot.mpxe
+    volumes:
+      - ./scripts:/srv/scripts:ro
