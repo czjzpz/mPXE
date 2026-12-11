@@ -1,0 +1,20 @@
+#!mpxe
+theme "willow"
+
+menu {
+  title "Network Boot"
+  background "willow-background.png"
+
+  item "Ubuntu" {
+    icon "willow-ubuntu.png"
+    boot "linux.ipxe"
+  }
+
+  item "Installer" {
+    boot "installer.ipxe"
+  }
+
+  item "Recovery" {
+    boot "recovery.ipxe"
+  }
+}

@@ -78,19 +78,34 @@ static int gfx_asset_download ( const char *address, size_t limit,
 	return 0;
 }
 
-/** Download a small, optional PNG for a structured menu item. */
-int gfx_load_menu_icon ( const char *address, unsigned long duration,
-			 struct pixel_buffer **pixels ) {
+/** Download and decode a bounded PNG without changing global assets. */
+static int gfx_load_png ( const char *address, unsigned long duration,
+			  size_t encoded, unsigned int width,
+			  unsigned int height, size_t decoded,
+			  size_t scratch, struct pixel_buffer **pixels ) {
 	struct image *image;
 	int rc;
 
-	rc = gfx_asset_download ( address, 64 * 1024, duration, &image );
+	rc = gfx_asset_download ( address, encoded, duration, &image );
 	if ( rc )
 		return rc;
-	rc = png_pixbuf_bounded ( image, pixels, 64, 64, 64 * 64 * 4,
-				  64 * 1024 );
+	rc = png_pixbuf_bounded ( image, pixels, width, height, decoded, scratch );
 	image_put ( image );
 	return rc;
+}
+
+/** Download a small, optional PNG for a structured menu item. */
+int gfx_load_menu_icon ( const char *address, unsigned long duration,
+			 struct pixel_buffer **pixels ) {
+	return gfx_load_png ( address, duration, 64 * 1024, 64, 64,
+			      64 * 64 * 4, 64 * 1024, pixels );
+}
+
+/** Download an optional wallpaper scoped to a structured menu. */
+int gfx_load_menu_background ( const char *address, unsigned long duration,
+			       struct pixel_buffer **pixels ) {
+	return gfx_load_png ( address, duration, GFX_ENCODED_LIMIT, 960, 540,
+			      GFX_DECODED_LIMIT, GFX_SCRATCH_LIMIT, pixels );
 }
 
 int gfx_asset_load ( enum gfx_asset slot, const char *address,
@@ -101,7 +116,6 @@ int gfx_asset_load ( enum gfx_asset slot, const char *address,
 		[GFX_ICONS] = { 256, 256 },
 	};
 	struct pixel_buffer *pixels;
-	struct image *image;
 	size_t budget = GFX_DECODED_LIMIT;
 	unsigned int i;
 	int rc;
@@ -122,12 +136,9 @@ int gfx_asset_load ( enum gfx_asset slot, const char *address,
 		if ( i != slot && assets[i] )
 			budget -= assets[i]->len;
 	}
-	if ( ( rc = gfx_asset_download ( address, GFX_ENCODED_LIMIT,
-					5 * TICKS_PER_SEC, &image ) ) != 0 )
-		return rc;
-	rc = png_pixbuf_bounded ( image, &pixels, dimensions[slot][0],
-				  dimensions[slot][1], budget, GFX_SCRATCH_LIMIT );
-	image_put ( image );
+	rc = gfx_load_png ( address, 5 * TICKS_PER_SEC, GFX_ENCODED_LIMIT,
+			    dimensions[slot][0], dimensions[slot][1], budget,
+			    GFX_SCRATCH_LIMIT, &pixels );
 	if ( rc )
 		return rc;
 

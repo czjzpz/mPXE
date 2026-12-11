@@ -31,6 +31,8 @@ struct mpxe_item {
 
 struct mpxe_menu {
 	const char *title;
+	const char *background;
+	int willow;
 	unsigned int count;
 	struct mpxe_item items[MPXE_ITEM_LIMIT];
 };
@@ -128,7 +130,11 @@ static int mpxe_parse ( struct mpxe_parser *parser, struct mpxe_menu *menu ) {
 
 	if ( mpxe_keyword ( parser, "theme" ) ) {
 		theme = mpxe_string ( parser );
-		if ( ! theme || strcmp ( theme, "test" ) != 0 )
+		if ( ! theme )
+			return -EINVAL;
+		if ( strcmp ( theme, "willow" ) == 0 )
+			menu->willow = 1;
+		else if ( strcmp ( theme, "test" ) != 0 )
 			return -EINVAL;
 	}
 	if ( ! mpxe_keyword ( parser, "menu" ) || ! mpxe_brace ( parser, '{' ) )
@@ -136,6 +142,10 @@ static int mpxe_parse ( struct mpxe_parser *parser, struct mpxe_menu *menu ) {
 	while ( ! mpxe_brace ( parser, '}' ) ) {
 		if ( mpxe_keyword ( parser, "title" ) ) {
 			if ( menu->title || ! ( menu->title = mpxe_string ( parser ) ) )
+				return -EINVAL;
+		} else if ( mpxe_keyword ( parser, "background" ) ) {
+			if ( menu->background ||
+			     ! ( menu->background = mpxe_string ( parser ) ) )
 				return -EINVAL;
 		} else if ( mpxe_keyword ( parser, "item" ) ) {
 			if ( menu->count == MPXE_ITEM_LIMIT )
@@ -152,29 +162,48 @@ static int mpxe_parse ( struct mpxe_parser *parser, struct mpxe_menu *menu ) {
 		 0 : -EINVAL );
 }
 
-static void mpxe_load_icons ( const struct mpxe_menu *menu,
-			      struct gfx_menu_item *items ) {
+static void mpxe_load_assets ( const struct mpxe_menu *menu,
+			      struct gfx_menu_item *items,
+			      struct pixel_buffer **background ) {
+	const unsigned long duration = ( 5 * TICKS_PER_SEC );
 	unsigned long start = currticks();
 	unsigned long elapsed;
 	unsigned int i;
 
+	if ( menu->background )
+		gfx_load_menu_background ( menu->background, duration, background );
 	for ( i = 0 ; i < menu->count ; i++ ) {
 		if ( ! menu->items[i].icon )
 			continue;
 		elapsed = ( currticks() - start );
-		if ( elapsed >= ( 5 * TICKS_PER_SEC ) )
+		if ( elapsed >= duration )
 			break;
-		gfx_load_menu_icon ( menu->items[i].icon,
-				     ( 5 * TICKS_PER_SEC ) - elapsed,
+		gfx_load_menu_icon ( menu->items[i].icon, duration - elapsed,
 				     &items[i].icon );
 	}
 }
 
-static int mpxe_choose ( const struct mpxe_menu *menu, char **boot ) {
+static int mpxe_boot ( const char *uri ) {
+	struct image *target;
+	int rc;
+
+	rc = imgdownload_string ( uri, 0, 0, &target );
+	if ( rc )
+		return rc;
+	target->flags |= IMAGE_AUTO_UNREGISTER;
+	return image_exec ( target );
+}
+
+static int mpxe_run ( const struct mpxe_menu *menu ) {
 	struct gfx_menu_item items[MPXE_ITEM_LIMIT] = { { 0 } };
-	struct gfx_theme saved_theme = gfx_theme;
+	struct pixel_buffer *background = NULL;
+	const struct gfx_boot_presentation *previous;
+	struct gfx_boot_presentation boot;
+	struct gfx_theme saved_theme;
 	struct dynamic_ui *ui;
 	struct dynamic_item *selected = NULL;
+	const char *select = NULL;
+	const char *boot_uri = NULL;
 	char name[12];
 	unsigned int i;
 	int rc;
@@ -183,8 +212,9 @@ static int mpxe_choose ( const struct mpxe_menu *menu, char **boot ) {
 	if ( ! ui )
 		return -ENOMEM;
 	ui->gfx_items = items;
+	ui->gfx_grid = menu->willow;
 	for ( i = 0 ; i < menu->count ; i++ ) {
-		snprintf ( name, sizeof ( name ), "%u", i );
+		snprintf ( name, sizeof ( name ), "%d", ( ( int ) i ) );
 		if ( ! add_dynui_item ( ui, name, menu->items[i].label, 0, 0 ) ) {
 			rc = -ENOMEM;
 			goto done;
@@ -193,31 +223,52 @@ static int mpxe_choose ( const struct mpxe_menu *menu, char **boot ) {
 	}
 
 	if ( gfx_ready() || gfx_init ( 0, 0 ) == 0 )
-		mpxe_load_icons ( menu, items );
-	gfx_theme = mpxe_test_theme;
-	rc = show_menu ( ui, 0, 0, NULL, &selected );
-	gfx_theme = saved_theme;
-	if ( rc == 0 ) {
-		*boot = strdup ( menu->items[selected->index].boot );
-		if ( ! *boot )
-			rc = -ENOMEM;
+		mpxe_load_assets ( menu, items, &background );
+	ui->gfx_background = background;
+
+	while ( 1 ) {
+		saved_theme = gfx_theme;
+		gfx_theme = ( menu->willow ? gfx_willow_theme : mpxe_test_theme );
+		rc = show_menu ( ui, 0, 0, select, &selected );
+		gfx_theme = saved_theme;
+		if ( rc )
+			break;
+		i = selected->index;
+		if ( ! menu->willow || ! gfx_ready() ) {
+			boot_uri = menu->items[i].boot;
+			break;
+		}
+
+		boot.label = menu->items[i].label;
+		boot.background = background;
+		boot.icon = items[i].icon;
+		previous = gfx_boot_presentation ( &boot );
+		rc = mpxe_boot ( menu->items[i].boot );
+		if ( rc && rc != -ECANCELED && ! gfx_boot_failure ( rc ) ) {
+			gfx_boot_presentation ( previous );
+			break;
+		}
+		gfx_boot_presentation ( previous );
+		if ( ! rc )
+			break;
+		select = selected->name;
 	}
+	if ( background )
+		pixbuf_put ( background );
 	for ( i = 0 ; i < menu->count ; i++ ) {
 		if ( items[i].icon )
 			pixbuf_put ( items[i].icon );
 	}
  done:
 	destroy_dynui ( ui );
-	return rc;
+	return ( boot_uri ? mpxe_boot ( boot_uri ) : rc );
 }
 
 static int mpxe_exec ( struct image *image ) {
 	struct mpxe_parser parser;
 	struct mpxe_menu *menu;
-	struct image *target;
 	const char *cursor;
 	char *source;
-	char *boot = NULL;
 	unsigned int line = 1;
 	int rc;
 
@@ -238,21 +289,13 @@ static int mpxe_exec ( struct image *image ) {
 	if ( rc ) {
 		for ( cursor = source ; cursor < parser.next ; cursor++ )
 			line += ( *cursor == '\n' );
-		printf ( "mPXE menu line %u: %s\n", line, strerror ( rc ) );
+		printf ( "mPXE menu line %d: %s\n", ( ( int ) line ), strerror ( rc ) );
 	} else {
-		rc = mpxe_choose ( menu, &boot );
+		rc = mpxe_run ( menu );
 	}
 	free ( menu );
 	free ( source );
-	if ( rc )
-		return rc;
-
-	rc = imgdownload_string ( boot, 0, 0, &target );
-	free ( boot );
-	if ( rc )
-		return rc;
-	target->flags |= IMAGE_AUTO_UNREGISTER;
-	return image_exec ( target );
+	return rc;
 }
 
 static int mpxe_probe ( struct image *image ) {

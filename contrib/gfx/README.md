@@ -48,21 +48,32 @@ must trust the signature on a custom UEFI binary before it can start it.
 ## Structured menus
 
 Graphical builds can chain a menu file beginning with `#!mpxe` after
-network setup. See [structured.mpxe](structured.mpxe) for a complete example.
+network setup. See [willow.mpxe](willow.mpxe) and
+[structured.mpxe](structured.mpxe) for examples.
 Use one `menu` block with a quoted `title` and up to 32 `item` blocks.
 Each item has a quoted label and a required `boot` URI. An item can also
 have a `description` and an `icon` URI. Fields take nonempty double-quoted
 strings. Use \\" and \\\\ to include a quote or a backslash in a string.
 Outside strings, `#` starts a comment through the end of the line.
 
-The built-in `test` theme supplies the layout and is selected when
-`theme` is omitted. Use the arrow keys and Enter to select and boot an
-item, or Esc to return an error to the caller. Relative URIs resolve
-against the menu file. Icons are optional PNGs up to 64×64 and 64 KiB
-each, with five seconds shared across the menu's icon downloads. A
-missing icon leaves its slot empty. The menu falls back to the text
-console if graphics cannot start. The boot URI uses normal iPXE image
-execution, including chaining existing `.ipxe` scripts.
+Set `theme "willow"` for square icon tiles in a pine palette. The grid
+starts directly after network setup and adjusts to the display width.
+Arrows move focus, Enter boots the selected entry, and Esc exits the menu.
+An acknowledged boot error returns to the selected tile. F2 shows diagnostics.
+The built-in `test` theme uses rows and remains the default when `theme`
+is omitted.
+
+An optional `background "path/to/image.png"` inside the `menu` block
+sets a menu-local wallpaper. PNG backgrounds can be at most 960×540 and
+512 KiB. Willow center-crops the image and uses its solid pine background
+when the image is omitted or unavailable. The sample wallpaper is the
+landscape from the GNS design.
+
+Relative URIs resolve against the menu file. Icons are optional PNGs up to
+64×64 and 64 KiB each. Wallpaper and icons share a five-second download
+window. Willow displays a computer glyph for entries without an icon.
+The menu falls back to the text console if graphics cannot start. Boot
+URIs use normal iPXE image execution, including existing `.ipxe` scripts.
 
 ## Local checks
 
@@ -76,5 +87,5 @@ The fixture binds to loopback on port 8000. The sample bootstraps reach it at
 `10.0.2.2:8000` from QEMU user networking. Both bootstraps request the same
 menu. The fixture also serves `/single.ipxe` and `/long.ipxe`, known-length
 and chunked transfers, HTTP errors, and PNGs that exercise the asset limits.
-Chain `http://10.0.2.2:8000/structured.mpxe` to exercise the test theme.
-The Linux entry has an icon and the installer icon is intentionally absent.
+Chain `http://10.0.2.2:8000/willow.mpxe` to try Willow with the GNS
+wallpaper, or `http://10.0.2.2:8000/structured.mpxe` to try the row menu.

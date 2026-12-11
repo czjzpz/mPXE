@@ -13,6 +13,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <ipxe/list.h>
 
 struct gfx_menu_item;
+struct pixel_buffer;
 
 /** A dynamic user interface */
 struct dynamic_ui {
@@ -28,6 +29,10 @@ struct dynamic_ui {
 	unsigned int count;
 	/** Optional graphical presentation data, indexed by item */
 	const struct gfx_menu_item *gfx_items;
+	/** Optional menu-local wallpaper */
+	const struct pixel_buffer *gfx_background;
+	/** Display the graphical menu as a grid */
+	int gfx_grid;
 };
 
 /** A dynamic user interface item */
