@@ -40,24 +40,19 @@ FILE_SECBOOT ( PERMITTED );
 static LIST_HEAD ( dynamic_uis );
 
 /**
- * Create dynamic user interface
+ * Allocate a dynamic user interface without registering it by name
  *
  * @v name		User interface name, or NULL
  * @v title		User interface title, or NULL
  * @ret dynui		Dynamic user interface, or NULL on failure
  */
-struct dynamic_ui * create_dynui ( const char *name, const char *title ) {
+struct dynamic_ui * alloc_dynui ( const char *name, const char *title ) {
 	struct dynamic_ui *dynui;
 	size_t name_len;
 	size_t title_len;
 	size_t len;
 	char *name_copy;
 	char *title_copy;
-
-	/* Destroy any existing user interface of this name */
-	dynui = find_dynui ( name );
-	if ( dynui )
-		destroy_dynui ( dynui );
 
 	/* Use empty title if none given */
 	if ( ! title )
@@ -80,7 +75,22 @@ struct dynamic_ui * create_dynui ( const char *name, const char *title ) {
 	}
 	strcpy ( title_copy, title );
 	dynui->title = title_copy;
+	INIT_LIST_HEAD ( &dynui->list );
 	INIT_LIST_HEAD ( &dynui->items );
+	return dynui;
+}
+
+/** Create and register a dynamic user interface */
+struct dynamic_ui * create_dynui ( const char *name, const char *title ) {
+	struct dynamic_ui *dynui;
+
+	dynui = find_dynui ( name );
+	if ( dynui )
+		destroy_dynui ( dynui );
+
+	dynui = alloc_dynui ( name, title );
+	if ( ! dynui )
+		return NULL;
 
 	/* Add to list of user interfaces */
 	list_add_tail ( &dynui->list, &dynamic_uis );

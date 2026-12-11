@@ -3,6 +3,7 @@
 
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 import struct
 import time
 from urllib.parse import urlsplit
@@ -87,6 +88,14 @@ class Fixture(BaseHTTPRequestHandler):
         try:
             if path in ("/menu.ipxe", "/long.ipxe", "/single.ipxe"):
                 self.send(menu(self.server.origin, path), "text/plain")
+            elif path == "/structured.mpxe":
+                script = Path(__file__).with_name("structured.mpxe")
+                self.send(script.read_bytes(), "text/plain")
+            elif path == "/icons/linux.png":
+                self.send(png(32, 32), "image/png")
+            elif path in ("/linux.ipxe", "/installer.ipxe"):
+                name = path.removeprefix("/").removesuffix(".ipxe")
+                self.send(f"#!ipxe\necho SELECTED {name}\n".encode(), "text/plain")
             elif path in ("/fixed", "/chunked"):
                 self.transfer(path == "/chunked")
             elif path == "/logo.png":

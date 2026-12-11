@@ -21,6 +21,11 @@ struct gfx_theme {
 	unsigned int text, secondary, muted, success, warning, error;
 };
 
+struct gfx_menu_item {
+	const char *description;
+	struct pixel_buffer *icon;
+};
+
 enum gfx_asset {
 	GFX_LOGO, GFX_BACKGROUND, GFX_ICONS, GFX_ASSET_COUNT,
 };
@@ -71,6 +76,8 @@ extern const struct pixel_buffer * gfx_asset_image ( enum gfx_asset slot );
 extern int gfx_asset_icon ( const char *name );
 extern int gfx_asset_load ( enum gfx_asset slot, const char *uri,
 			    int count, char **names );
+extern int gfx_load_menu_icon ( const char *uri, unsigned long duration,
+				struct pixel_buffer **pixels );
 extern void gfx_assets_clear ( void );
 #else
 static inline void gfx_idle ( void ) {}
