@@ -49,7 +49,8 @@ void gfx_assets_clear ( void ) {
 	icons = 0;
 }
 
-static int gfx_asset_download ( const char *address, struct image **result ) {
+static int gfx_asset_download ( const char *address, size_t limit,
+				unsigned long duration, struct image **result ) {
 	struct image *image;
 	struct uri *parsed, *uri;
 	int rc;
@@ -66,15 +67,30 @@ static int gfx_asset_download ( const char *address, struct image **result ) {
 	if ( ! image )
 		return -ENOMEM;
 
-	rc = create_downloader_bounded ( &monojob, image, GFX_ENCODED_LIMIT );
+	rc = create_downloader_bounded ( &monojob, image, limit );
 	if ( rc == 0 )
-		rc = monojob_wait_deadline ( NULL, 5 * TICKS_PER_SEC );
+		rc = monojob_wait_deadline ( NULL, duration );
 	if ( rc ) {
 		image_put ( image );
 		return rc;
 	}
 	*result = image;
 	return 0;
+}
+
+/** Download a small, optional PNG for a structured menu item. */
+int gfx_load_menu_icon ( const char *address, unsigned long duration,
+			 struct pixel_buffer **pixels ) {
+	struct image *image;
+	int rc;
+
+	rc = gfx_asset_download ( address, 64 * 1024, duration, &image );
+	if ( rc )
+		return rc;
+	rc = png_pixbuf_bounded ( image, pixels, 64, 64, 64 * 64 * 4,
+				  64 * 1024 );
+	image_put ( image );
+	return rc;
 }
 
 int gfx_asset_load ( enum gfx_asset slot, const char *address,
@@ -106,7 +122,8 @@ int gfx_asset_load ( enum gfx_asset slot, const char *address,
 		if ( i != slot && assets[i] )
 			budget -= assets[i]->len;
 	}
-	if ( ( rc = gfx_asset_download ( address, &image ) ) != 0 )
+	if ( ( rc = gfx_asset_download ( address, GFX_ENCODED_LIMIT,
+					5 * TICKS_PER_SEC, &image ) ) != 0 )
 		return rc;
 	rc = png_pixbuf_bounded ( image, &pixels, dimensions[slot][0],
 				  dimensions[slot][1], budget, GFX_SCRATCH_LIMIT );

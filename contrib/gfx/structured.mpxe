@@ -1,0 +1,18 @@
+#!mpxe
+theme "test"
+
+menu {
+  title "Network Boot"
+
+  item "Linux" {
+    description "Start the Linux desktop"
+    icon "icons/linux.png"
+    boot "linux.ipxe"
+  }
+
+  item "Installer" {
+    description "Start the guided installer"
+    icon "icons/installer.png"
+    boot "installer.ipxe"
+  }
+}

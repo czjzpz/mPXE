@@ -293,6 +293,7 @@ REQUIRE_OBJECT ( console_cmd );
 #endif
 #ifdef GFX_UI
 REQUIRE_OBJECT ( gfx_cmd );
+REQUIRE_OBJECT ( mpxe_menu );
 #endif
 #ifdef IPSTAT_CMD
 REQUIRE_OBJECT ( ipstat_cmd );

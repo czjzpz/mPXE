@@ -155,19 +155,23 @@ static void gfx_show_log ( int full ) {
 
 static void gfx_menu_row ( const struct jump_scroller *scroll,
 			   unsigned int index, unsigned long timeout ) {
-	const struct pixel_buffer *atlas = gfx_asset_image ( GFX_ICONS );
+	const struct gfx_menu_item *presentation;
+	const struct pixel_buffer *atlas;
+	const struct pixel_buffer *image;
 	struct dynamic_item *item = dynui_item ( menu, index );
 	unsigned int y = ( layout.list_y + ( index - scroll->first ) * layout.row );
 	unsigned int text_y = ( y + ( layout.row - layout.body ) / 2 );
 	unsigned int x = ( layout.x + 18 );
 	unsigned int width = ( layout.width - 36 );
 	unsigned int timer_width, columns;
+	unsigned int icon_width, icon_height, longest;
 	int selected = ( index == scroll->current );
 	char timer[24];
 	int icon;
 
 	if ( ! item )
 		return;
+	presentation = ( menu->gfx_items ? &menu->gfx_items[index] : NULL );
 	gfx_fill ( layout.x, y, layout.width, layout.row,
 		   selected ? gfx_theme.selection : gfx_theme.surface );
 	if ( selected ) {
@@ -181,7 +185,27 @@ static void gfx_menu_row ( const struct jump_scroller *scroll,
 			width -= ( timer_width + 18 );
 		}
 	}
-	if ( atlas && item->name && ( ( icon = gfx_asset_icon ( item->name ) ) >= 0 ) ) {
+	if ( presentation ) {
+		image = presentation->icon;
+		if ( image ) {
+			longest = ( image->width > image->height ?
+				    image->width : image->height );
+			icon_width = ( ( image->width * 24 + longest - 1 ) / longest );
+			icon_height = ( ( image->height * 24 + longest - 1 ) / longest );
+			gfx_blit ( image, 0, 0, image->width, image->height,
+				   x + ( 24 - icon_width ) / 2,
+				   y + ( layout.row - icon_height ) / 2,
+				   icon_width, icon_height );
+		}
+		x += 36;
+		width -= 36;
+		if ( presentation->description ) {
+			text_y = ( y + ( layout.row - layout.body - 18 ) / 2 );
+			gfx_text ( x, text_y + layout.body + 2, width, 14, 0,
+				   gfx_theme.secondary, presentation->description );
+		}
+	} else if ( ( atlas = gfx_asset_image ( GFX_ICONS ) ) && item->name &&
+		    ( ( icon = gfx_asset_icon ( item->name ) ) >= 0 ) ) {
 		columns = ( atlas->width / 32 );
 		gfx_blit ( atlas, ( icon % columns ) * 32, ( icon / columns ) * 32,
 			   32, 32, x, y + ( layout.row - 24 ) / 2, 24, 24 );
@@ -325,6 +349,10 @@ unsigned int gfx_menu_begin ( struct dynamic_ui *model ) {
 	menu = model;
 	memset ( &painted, 0, sizeof ( painted ) );
 	gfx_layout();
+	if ( menu->gfx_items && layout.row < ( layout.body + 26 ) ) {
+		layout.row = ( layout.body + 26 );
+		layout.rows = ( ( layout.footer - layout.list_y - 30 ) / layout.row );
+	}
 	return layout.rows;
 }
 

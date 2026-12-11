@@ -12,6 +12,8 @@ FILE_SECBOOT ( PERMITTED );
 
 #include <ipxe/list.h>
 
+struct gfx_menu_item;
+
 /** A dynamic user interface */
 struct dynamic_ui {
 	/** List of dynamic user interfaces */
@@ -24,6 +26,8 @@ struct dynamic_ui {
 	struct list_head items;
 	/** Number of user interface items */
 	unsigned int count;
+	/** Optional graphical presentation data, indexed by item */
+	const struct gfx_menu_item *gfx_items;
 };
 
 /** A dynamic user interface item */
@@ -49,6 +53,7 @@ struct dynamic_item {
 #define DYNUI_SECRET 0x0002
 
 extern struct dynamic_ui * create_dynui ( const char *name, const char *title );
+extern struct dynamic_ui * alloc_dynui ( const char *name, const char *title );
 extern struct dynamic_item * add_dynui_item ( struct dynamic_ui *dynui,
 					      const char *name,
 					      const char *text,
