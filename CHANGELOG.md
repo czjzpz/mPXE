@@ -1,7 +1,14 @@
-Changelog
-=========
+# mPXE changelog
 
 ## [Unreleased]
+
+- Add a graphical boot interface for x86 PC BIOS and x86-64 UEFI.
+- Add structured `.mpxe` boot menus with optional icons and wallpapers.
+- Add Willow's tile layout and boot progress and error screens.
+
+## Upstream iPXE release history
+
+The entries below document releases inherited from upstream iPXE.
 
 ## [v2.0.0] 2026-03-06
 
@@ -105,7 +112,7 @@ Changelog
 - Prehistoric version.
 
 
-[unreleased]: https://github.com/ipxe/ipxe/commits
+[unreleased]: https://github.com/czjzpz/mPXE/commits/main
 [v2.0.0]: https://github.com/ipxe/ipxe/releases/tag/v2.0.0
 [v1.21.1]: https://github.com/ipxe/ipxe/releases/tag/v1.21.1
 [v1.20.1]: https://github.com/ipxe/ipxe/releases/tag/v1.20.1

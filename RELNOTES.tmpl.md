@@ -1,5 +1,7 @@
-Downloads
-=========
+mPXE downloads
+==============
+
+Firmware builds use the artifact filenames listed below.
 
 Binaries
 --------

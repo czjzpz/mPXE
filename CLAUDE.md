@@ -1,4 +1,4 @@
-# iPXE — Claude Code guidance
+# mPXE Claude Code guidance
 
 Agent conventions for this repository are tool-neutral and live in
 [`AGENTS.md`](AGENTS.md) — follow them. This file adds only the Claude
@@ -12,5 +12,5 @@ Code-specific pieces.
   helpers (`iob_*`, `asn1_cursor`, `xferbuf_*`, `ssnprintf`) and the
   coding patterns (composable cleanup, count-then-clamp) are documented in
   Doxygen documentation blocks at the source, indexed from the Notes
-  section of `doc/threat_model.dox`. Treat those as authoritative; do not
+  section of `src/doc/threat_model.dox`. Treat those as authoritative; do not
   re-derive them.

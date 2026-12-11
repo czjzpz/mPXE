@@ -208,7 +208,7 @@ Output:		PXENV_EXIT_SUCCESS or PXENV_EXIT_FAILURE must be
 		structure must be set to one of the values represented
 		by the PXENV_STATUS_xxx constants.
 
-Description:	Execute a iPXE command.
+Description:	Execute a command in the bootloader shell.
 
 typedef struct s_PXENV_FILE_EXEC {
         PXENV_STATUS_t Status;

@@ -1,14 +1,14 @@
 ---
 name: ipxe-security-review
 description: >-
-  Systematic memory-safety review of iPXE's attacker-facing parsers. Use
+  Systematic memory-safety review of mPXE's attacker-facing parsers. Use
   when asked to hunt for vulnerabilities, audit a network-input parser, or
   review a FILE_SECBOOT(PERMITTED) file that handles DHCP / DNS / TFTP /
   HTTP / TLS / EAP / PeerDist data or downloaded images, for length,
   overflow, or underflow defects.
 ---
 
-# iPXE security review
+# mPXE security review
 
 The working conventions — threat model, scope, reporting format, and the
 codebase bounds contracts — are in [`AGENTS.md`](../../../AGENTS.md). Read

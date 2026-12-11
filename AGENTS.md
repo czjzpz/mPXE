@@ -1,10 +1,8 @@
-# iPXE — agent guidance
+# mPXE agent guidance
 
-iPXE is a network bootloader that runs pre-OS, in ring 0 / UEFI boot
-services, frequently in Secure-Boot-signed builds. A memory-safety defect
-in code that parses attacker-supplied data is therefore a pre-boot
-code-execution / Secure-Boot-bypass primitive, not merely a crash. Review
-standards are correspondingly high.
+mPXE is a network bootloader that runs pre-OS, in ring 0 / UEFI boot
+services. A memory-safety defect in code that parses attacker-supplied
+data can allow pre-boot code execution or a Secure Boot bypass.
 
 This file is tool-neutral: any coding agent should follow it. Claude Code
 users additionally have `CLAUDE.md` and the `ipxe-security-review` skill,
@@ -13,34 +11,31 @@ which point back here.
 The authoritative description of the threat model, the `FILE_SECBOOT`
 scope semantics, the ring-0 / Secure-Boot stakes, and the exclusions
 (malicious hardware, USB, UEFI peers, Infiniband) lives in
-`doc/threat_model.dox`. **Read it first.** The bounds contracts of the
+`src/doc/threat_model.dox`. **Read it first.** The bounds contracts of the
 core helpers live **at the source**, in Doxygen documentation blocks;
-the Notes section of `doc/threat_model.dox` is the definitive index of
+the Notes section of `src/doc/threat_model.dox` is the definitive index of
 links to them. Both are authoritative; the notes below are operational
 pointers for review work, not a second copy.
 
 ## Contributions must have a human owner
 
-`AGENTS.md` governs all agent activity here, not just security review.
-Do not open pull requests or issue reports autonomously or unattended;
-anything submitted upstream must be understood, owned, and defensible by
-a human contributor who has reviewed it. Per the "(Ab)use of AI" policy
-in `CONTRIBUTING.md`, unsolicited or unreviewed AI-generated pull
-requests and issue reports are not welcome and result in a ban. The one
-sanctioned exception is a concise, verified security vulnerability
-report filed via `SECURITY.md`.
+`AGENTS.md` governs all agent activity here. Do not open pull requests or
+issue reports autonomously or unattended. Every submission needs a human
+owner who has reviewed it and can explain it. For work submitted to upstream
+iPXE, follow the upstream policies linked in `CONTRIBUTING.md` and
+`SECURITY.md`.
 
 ## Threat model & scope
 
-Authoritative: `doc/threat_model.dox`. Operational deltas for reviewers:
+Use `src/doc/threat_model.dox` for the full threat model.
 
 - Concrete attacker inputs to hunt: DHCP / DHCPv6, DNS, TFTP, HTTP(S)
   headers / bodies / redirects, TLS, 802.1X / EAP / EAPoL, PeerDist /
   PCCRC, and downloaded images (ELF / PNM / …). At the weaker edge levels
   the model describes: USB descriptors, inputs from consumers of the EFI
-  protocols iPXE *produces* (SNP, PXE Base Code, USB I/O, download), and
-  platform-firmware data iPXE consumes (UEFI `LoadOptions`, `Boot####`
-  device paths, configuration tables).
+  protocols the bootloader *produces* (SNP, PXE Base Code, USB I/O,
+  download), and platform-firmware data it consumes (UEFI `LoadOptions`,
+  `Boot####` device paths, configuration tables).
 - `FILE_SECBOOT ( PERMITTED )` is the priority surface. Unmarked files are
   **lower priority but still in scope** — not "out of scope". `FORBIDDEN`
   is excluded by policy, not by cleanliness.
@@ -60,10 +55,8 @@ Authoritative: `doc/threat_model.dox`. Operational deltas for reviewers:
   maintainer can patch it. Do not batch findings.
 - **Keep findings private until fixed.** No public issue or PR may
   describe an unfixed defect. Report a confirmed defect through the
-  process in `SECURITY.md` — as a GitHub Security Advisory, and an
-  AI-generated report must be filed against `ipxe/aipxe`, not
-  `ipxe/ipxe`. Published artefacts (commit messages, the threat-model
-  doc) stay descriptive: omit historical exploitation specifics that
+  process in `SECURITY.md`. Published artefacts (commit messages, the
+  threat-model doc) omit historical exploitation specifics that
   carry only offensive value (e.g. a pre-fix corruption window), even
   for already-fixed defects.
 - **The maintainer writes the patch.** Identify the *correct fixed
@@ -103,9 +96,9 @@ that verification, never a substitute. Report only what survives.
    time by `-Wshift-overflow=2`; do not hand-hunt it.)
 5. Verify each access against the *real* allocation, using the documented
    helper contracts — do not re-derive them.
-6. Classify the finding against `doc/threat_model.dox` — reachable ≠
+6. Classify the finding against `src/doc/threat_model.dox` — reachable ≠
    interesting:
-   - a defect exploitable only by code already at iPXE's privilege is
+   - a defect exploitable only by code already at the bootloader's privilege is
      uninteresting (a malformed payload handed to a ring-0 loader — `nbi`,
      `elf` — can do nothing it couldn't do by simply executing; treat as
      hardening);
@@ -132,7 +125,7 @@ You may be asked for these; they use a different lens:
 - **Missing little-endian conversions** (`cpu_to_leXX` / `leXX_to_cpu`),
   best found by intra-file inconsistency (a wire / table / register field
   converted in most sibling accesses but host-order in one). Almost always
-  **latent**: iPXE's hardware targets are little-endian, and the only
+  **latent**: the hardware targets are little-endian, and the only
   big-endian target (s390x) runs solely as a Linux executable with no
   hardware drivers — so a driver-side miss is a correctness blemish, not
   exploitable. Only core / firmware-table code reachable on s390x-linux
@@ -141,7 +134,7 @@ You may be asked for these; they use a different lens:
 
 ## Codebase contracts (authoritative docs live at the source)
 
-Cross-referenced from the Notes section of `doc/threat_model.dox`. Use
+Cross-referenced from the Notes section of `src/doc/threat_model.dox`. Use
 them; do not re-derive:
 
 - `include/ipxe/iobuf.h` — the `iob_*` accessors (`iob_pull`, `iob_unput`,
