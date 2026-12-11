@@ -88,12 +88,15 @@ class Fixture(BaseHTTPRequestHandler):
         try:
             if path in ("/menu.ipxe", "/long.ipxe", "/single.ipxe"):
                 self.send(menu(self.server.origin, path), "text/plain")
-            elif path == "/structured.mpxe":
-                script = Path(__file__).with_name("structured.mpxe")
+            elif path in ("/structured.mpxe", "/willow.mpxe"):
+                script = Path(__file__).with_name(path[1:])
                 self.send(script.read_bytes(), "text/plain")
+            elif path in ("/willow-background.png", "/willow-ubuntu.png"):
+                asset = Path(__file__).with_name(path[1:])
+                self.send(asset.read_bytes(), "image/png")
             elif path == "/icons/linux.png":
                 self.send(png(32, 32), "image/png")
-            elif path in ("/linux.ipxe", "/installer.ipxe"):
+            elif path in ("/linux.ipxe", "/installer.ipxe", "/recovery.ipxe"):
                 name = path.removeprefix("/").removesuffix(".ipxe")
                 self.send(f"#!ipxe\necho SELECTED {name}\n".encode(), "text/plain")
             elif path in ("/fixed", "/chunked"):

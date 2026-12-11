@@ -8,6 +8,7 @@ FILE_SECBOOT ( PERMITTED );
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#include <ipxe/console.h>
 #include <ipxe/dynui.h>
 #include <ipxe/job.h>
 #include <ipxe/jumpscroll.h>
@@ -28,10 +29,20 @@ struct gfx_theme gfx_theme = {
 };
 char gfx_name[64] = "Netboot";
 
+const struct gfx_theme gfx_willow_theme = {
+	.background = 0x19231f, .surface = 0x2b3630, .selection = 0x3e4d42,
+	.accent = 0xe7eadf, .text = 0xf2f3ed, .secondary = 0xc5cec4,
+	.muted = 0x798a7e, .success = 0xa0c9a5, .warning = 0xe6b873,
+	.error = 0xf0a39b,
+};
+
 static struct {
 	unsigned int x, width, top, list_y, footer, rows;
 	unsigned int body, heading, row;
 } layout;
+static struct {
+	unsigned int columns, x, y, tile, gap, slots;
+} grid;
 static enum gfx_view view;
 static int diagnostics;
 static int splash;
@@ -43,6 +54,7 @@ static struct job_progress sample;
 static unsigned int animation, key_step;
 static unsigned long last_frame, last_key, last_log;
 static int job_rc;
+static const struct gfx_boot_presentation *boot;
 static char log_text[2048];
 extern const struct setting dmesg_setting;
 
@@ -77,14 +89,174 @@ static void gfx_layout ( void ) {
 	layout.rows = ( ( layout.footer - layout.list_y - 30 ) / layout.row );
 }
 
+/** Fill the display with a centered, aspect-preserving crop. */
+static void gfx_cover ( const struct pixel_buffer *image, uint32_t color ) {
+	unsigned int width = gfx_width();
+	unsigned int height = gfx_height();
+	unsigned int sw, sh;
+
+	if ( ! image ) {
+		gfx_fill ( 0, 0, width, height, color );
+		return;
+	}
+	sw = image->width;
+	sh = image->height;
+	if ( sw * height > sh * width )
+		sw = ( sh * width / height );
+	else
+		sh = ( sw * height / width );
+	if ( ! sw )
+		sw = 1;
+	if ( ! sh )
+		sh = 1;
+	gfx_blit ( image, ( image->width - sw ) / 2, ( image->height - sh ) / 2,
+		   sw, sh, 0, 0, width, height );
+}
+
 static void gfx_background ( int themed ) {
 	const struct pixel_buffer *image = gfx_asset_image ( GFX_BACKGROUND );
 
-	if ( themed && image )
+	if ( themed && view == GFX_MENU && menu->gfx_background )
+		gfx_cover ( menu->gfx_background, gfx_theme.background );
+	else if ( themed && image )
 		gfx_blit ( image, 0, 0, image->width, image->height,
 			   0, 0, gfx_width(), gfx_height() );
 	else
 		gfx_fill ( 0, 0, gfx_width(), gfx_height(), gfx_theme.background );
+}
+
+static void gfx_willow_box ( unsigned int x, unsigned int y,
+			     unsigned int width, unsigned int height,
+			     uint32_t color ) {
+	static const unsigned int inset[] = { 6, 4, 2, 1 };
+	unsigned int i, edge;
+
+	for ( i = 0 ; i < ( sizeof ( inset ) / sizeof ( inset[0] ) ) ; i++ ) {
+		edge = inset[i];
+		gfx_fill ( x + edge, y + i, width - 2 * edge, 1, color );
+		gfx_fill ( x + edge, y + height - 1 - i, width - 2 * edge, 1, color );
+	}
+	gfx_fill ( x, y + i, width, height - 2 * i, color );
+}
+
+static void gfx_center ( unsigned int x, unsigned int y, unsigned int width,
+			 unsigned int size, int bold, uint32_t RGB,
+			 const char *text ) {
+	unsigned int measured = gfx_measure ( size, bold, text );
+	unsigned int pad = ( measured < width ? ( width - measured ) / 2 : 0 );
+
+	gfx_text ( x + pad, y, width - pad, size, bold, RGB, text );
+}
+
+static void gfx_willow_icon ( const struct pixel_buffer *icon, unsigned int x,
+			      unsigned int y, unsigned int size ) {
+	unsigned int longest, width, height;
+
+	if ( icon ) {
+		longest = ( icon->width > icon->height ? icon->width : icon->height );
+		width = ( ( icon->width * size + longest - 1 ) / longest );
+		height = ( ( icon->height * size + longest - 1 ) / longest );
+		gfx_blit ( icon, 0, 0, icon->width, icon->height,
+			   x + ( size - width ) / 2, y + ( size - height ) / 2,
+			   width, height );
+		return;
+	}
+
+	/* Computer glyph for entries without an icon. */
+	x += ( size - 36 ) / 2;
+	y += ( size - 30 ) / 2;
+	gfx_fill ( x, y, 36, 2, gfx_willow_theme.secondary );
+	gfx_fill ( x, y + 23, 36, 2, gfx_willow_theme.secondary );
+	gfx_fill ( x, y + 2, 2, 21, gfx_willow_theme.secondary );
+	gfx_fill ( x + 34, y + 2, 2, 21, gfx_willow_theme.secondary );
+	gfx_fill ( x + 17, y + 25, 2, 4, gfx_willow_theme.secondary );
+	gfx_fill ( x + 11, y + 29, 14, 2, gfx_willow_theme.secondary );
+}
+
+static void gfx_grid_layout ( void ) {
+	unsigned int width = gfx_width();
+	unsigned int space = ( width - 2 * ( width / 14 ) );
+	unsigned int pitch;
+
+	grid.gap = ( width / 50 );
+	grid.columns = ( ( space + grid.gap ) / ( 176 + grid.gap ) );
+	if ( grid.columns > 7 )
+		grid.columns = 7;
+	grid.tile = ( width >= 1760 ? width / 10 : 176 );
+	if ( grid.tile > 250 )
+		grid.tile = 250;
+	pitch = ( grid.tile + grid.gap );
+	grid.x = ( ( width - grid.columns * pitch + grid.gap ) / 2 );
+	grid.y = ( gfx_height() / 8 + 20 );
+	grid.slots = ( ( layout.footer - grid.y ) / pitch ) * grid.columns;
+}
+
+static void gfx_grid_tile ( const struct jump_scroller *scroll,
+			    unsigned int index ) {
+	const struct gfx_menu_item *presentation = &menu->gfx_items[index];
+	struct dynamic_item *item = dynui_item ( menu, index );
+	unsigned int offset = ( index - scroll->first );
+	unsigned int pitch = ( grid.tile + grid.gap );
+	unsigned int x = ( grid.x + ( offset % grid.columns ) * pitch );
+	unsigned int y = ( grid.y + ( offset / grid.columns ) * pitch );
+	unsigned int size = ( grid.tile >= 190 ? 20 : 18 );
+	unsigned int label_width = ( grid.tile - 20 );
+	unsigned int label_y = ( y + grid.tile - 40 );
+	unsigned int dots;
+	int selected = ( index == scroll->current );
+
+	if ( selected ) {
+		gfx_willow_box ( x, y, grid.tile, grid.tile, gfx_theme.accent );
+		gfx_willow_box ( x + 2, y + 2, grid.tile - 4, grid.tile - 4,
+				 gfx_theme.selection );
+	} else {
+		gfx_willow_box ( x, y, grid.tile, grid.tile, gfx_theme.surface );
+	}
+	gfx_willow_icon ( presentation->icon, x + ( grid.tile - 64 ) / 2,
+			  y + ( grid.tile - 64 ) / 2 - 10, 64 );
+	if ( gfx_measure ( size, 0, item->text ) <= label_width ) {
+		gfx_center ( x + 10, label_y, label_width, size, 0,
+			     gfx_theme.text, item->text );
+	} else {
+		dots = gfx_measure ( size, 0, "..." );
+		gfx_text ( x + 10, label_y, label_width - dots, size, 0,
+			   gfx_theme.text, item->text );
+		gfx_text ( x + 10 + label_width - dots, label_y, dots, size, 0,
+			   gfx_theme.text, "..." );
+	}
+}
+
+static void gfx_draw_grid ( const struct jump_scroller *scroll, int full ) {
+	unsigned int end = ( scroll->first + scroll->rows );
+	unsigned int index;
+	char page[48];
+
+	if ( end > scroll->count )
+		end = scroll->count;
+	if ( full || scroll->first != painted.first ) {
+		gfx_cover ( menu->gfx_background, gfx_theme.background );
+		gfx_text ( grid.x, grid.y - 37, gfx_width() - 2 * grid.x,
+			   20, 1, gfx_theme.text, menu->title );
+		gfx_willow_box ( grid.x, layout.footer, 352, 35,
+				 gfx_theme.background );
+		gfx_text ( grid.x + 12, layout.footer + 9, 328, 14, 0,
+			   gfx_theme.secondary,
+			   "Arrows   Enter Boot   Esc Exit   F2 Diagnostics" );
+		if ( scroll->first || end < scroll->count ) {
+			snprintf ( page, sizeof ( page ), "%d-%d of %d",
+				   ( ( int ) ( scroll->first + 1 ) ), ( ( int ) end ),
+				   ( ( int ) scroll->count ) );
+			gfx_willow_box ( gfx_width() - grid.x - 118,
+					 layout.footer, 118, 35, gfx_theme.background );
+			gfx_center ( gfx_width() - grid.x - 118, layout.footer + 9,
+				     118, 14, 0, gfx_theme.secondary, page );
+		}
+		for ( index = scroll->first ; index < end ; index++ )
+			gfx_grid_tile ( scroll, index );
+	} else if ( scroll->current != painted.current ) {
+		gfx_grid_tile ( scroll, painted.current );
+		gfx_grid_tile ( scroll, scroll->current );
+	}
 }
 
 static void gfx_brand ( void ) {
@@ -222,6 +394,12 @@ static void gfx_draw_menu ( const struct jump_scroller *scroll,
 	unsigned int index, y;
 	char page[48];
 
+	if ( menu->gfx_grid ) {
+		gfx_draw_grid ( scroll, full );
+		painted = *scroll;
+		countdown = timeout;
+		return;
+	}
 	/* A partial last page must erase rows from the previous page. */
 	if ( scroll->first != painted.first && end > scroll->count )
 		full = 1;
@@ -255,6 +433,9 @@ static void gfx_draw_menu ( const struct jump_scroller *scroll,
 }
 
 static void gfx_draw_job ( int full ) {
+	const struct gfx_theme *theme = &gfx_theme;
+	unsigned int x = layout.x;
+	unsigned int width = layout.width;
 	unsigned int y = ( layout.list_y + 55 );
 	unsigned int bar = ( layout.width > 650 ? 650 : layout.width );
 	unsigned int extent, offset, percent;
@@ -262,10 +443,36 @@ static void gfx_draw_job ( int full ) {
 	const char *title;
 	const char *message;
 	char detail[96];
+	int willow = ( boot && view != GFX_SPLASH );
 	int download = ( ! strncmp ( job_title, "http://", 7 ) ||
 			 ! strncmp ( job_title, "https://", 8 ) );
 
-	if ( full ) {
+	if ( willow ) {
+		unsigned int panel_width = 520;
+		unsigned int panel_height = 248;
+		unsigned int left = ( ( gfx_width() - panel_width ) / 2 );
+		unsigned int top = ( ( gfx_height() - panel_height ) / 2 );
+
+		theme = &gfx_willow_theme;
+		x = ( left + 34 );
+		width = bar = ( panel_width - 68 );
+		y = ( top + 157 );
+		if ( full ) {
+			gfx_cover ( boot->background, theme->background );
+			gfx_willow_box ( left, top, panel_width, panel_height,
+					 theme->surface );
+			gfx_center ( x, top + 21, width, 24, 1, theme->text,
+				     ( view == GFX_FAILURE ? "Boot failed" : "Booting" ) );
+			gfx_willow_icon ( boot->icon, left + ( panel_width - 56 ) / 2,
+					  top + 55, 56 );
+			gfx_center ( x, top + 121, width, 18, 0, theme->text,
+				     boot->label );
+			gfx_center ( x, top + 211, width, 14, 0, theme->secondary,
+				     ( view == GFX_FAILURE ?
+				       "Enter / Esc  Return   F2  Diagnostics" :
+				       "Ctrl+C  Cancel   F2  Diagnostics" ) );
+		}
+	} else if ( full ) {
 		gfx_background ( 1 );
 		gfx_brand();
 		title = ( view == GFX_SPLASH ? splash_title : job_title );
@@ -280,12 +487,11 @@ static void gfx_draw_job ( int full ) {
 		if ( view == GFX_JOB )
 			gfx_footer ( "Ctrl+C  Cancel   F2  Diagnostics" );
 	}
-	gfx_fill ( layout.x, y, bar, 10, gfx_theme.surface );
-	gfx_fill ( layout.x, y + 16, layout.width, 25, gfx_theme.background );
+	gfx_fill ( x, y, bar, 10, ( willow ? theme->background : theme->surface ) );
+	gfx_fill ( x, y + 16, width, 25, ( willow ? theme->surface : theme->background ) );
 	if ( view == GFX_FAILURE ) {
-		gfx_fill ( layout.x, y, bar, 3, gfx_theme.error );
-		gfx_text ( layout.x, y + 17, layout.width, 16, 0,
-			   gfx_theme.error, strerror ( job_rc ) );
+		gfx_fill ( x, y, bar, 3, theme->error );
+		gfx_text ( x, y + 17, width, 16, 0, theme->error, strerror ( job_rc ) );
 		return;
 	}
 	if ( view == GFX_JOB && sample.verified_total && sample.total ) {
@@ -307,8 +513,8 @@ static void gfx_draw_job ( int full ) {
 		message = ( view == GFX_SPLASH ? splash_status : sample.message );
 		snprintf ( detail, sizeof ( detail ), "%s", *message ? message : "Working..." );
 	}
-	gfx_fill ( layout.x + offset, y, extent, 10, gfx_theme.accent );
-	gfx_text ( layout.x, y + 17, layout.width, 16, 0, gfx_theme.secondary, detail );
+	gfx_fill ( x + offset, y, extent, 10, ( willow ? theme->success : theme->accent ) );
+	gfx_text ( x, y + 17, width, 16, 0, theme->secondary, detail );
 }
 
 void gfx_idle ( void ) {
@@ -340,7 +546,7 @@ void gfx_status ( const char *text ) {
 		gfx_draw_job ( 0 );
 }
 
-unsigned int gfx_menu_begin ( struct dynamic_ui *model ) {
+unsigned int gfx_menu_begin ( struct dynamic_ui *model, unsigned int *columns ) {
 	if ( ! gfx_acquire() )
 		return 0;
 	view = GFX_MENU;
@@ -349,6 +555,12 @@ unsigned int gfx_menu_begin ( struct dynamic_ui *model ) {
 	menu = model;
 	memset ( &painted, 0, sizeof ( painted ) );
 	gfx_layout();
+	*columns = 1;
+	if ( menu->gfx_grid ) {
+		gfx_grid_layout();
+		*columns = grid.columns;
+		return grid.slots;
+	}
 	if ( menu->gfx_items && layout.row < ( layout.body + 26 ) ) {
 		layout.row = ( layout.body + 26 );
 		layout.rows = ( ( layout.footer - layout.list_y - 30 ) / layout.row );
@@ -424,6 +636,36 @@ void gfx_job_end ( int rc ) {
 	} else {
 		gfx_idle();
 	}
+}
+
+/** Set the boot artwork for a structured menu's image execution. */
+const struct gfx_boot_presentation *
+gfx_boot_presentation ( const struct gfx_boot_presentation *presentation ) {
+	const struct gfx_boot_presentation *previous = boot;
+
+	boot = presentation;
+	return previous;
+}
+
+/** Acknowledge a failed graphical boot before returning to the catalogue. */
+int gfx_boot_failure ( int rc ) {
+	int key;
+
+	if ( ! gfx_acquire() )
+		return 0;
+	view = GFX_FAILURE;
+	splash = 0;
+	diagnostics = 0;
+	job_rc = rc;
+	gfx_layout();
+	gfx_draw_job ( 1 );
+	do {
+		key = getkey ( 0 );
+		if ( key == KEY_F2 )
+			gfx_diagnostics();
+	} while ( key != CR && key != LF && key != ESC && key != CTRL_C );
+	gfx_idle();
+	return 1;
 }
 
 void gfx_job_key ( int key, unsigned long now ) {

@@ -61,8 +61,37 @@ struct menu_ui {
 	unsigned long retimeout;
 #ifdef GFX_UI
 	int graphical;
+	unsigned int columns;
 #endif
 };
+
+#ifdef GFX_UI
+/** Move by tiles while preserving the column whenever possible. */
+static unsigned int menu_grid_key ( struct jump_scroller *scroll,
+				    unsigned int columns, int key ) {
+	unsigned int current = scroll->current;
+	unsigned int column = ( current % columns );
+	unsigned int last = ( scroll->count - 1 );
+
+	switch ( key ) {
+	case KEY_LEFT:
+		return ( column ? SCROLL_UP : SCROLL_NONE );
+	case KEY_RIGHT:
+		return ( ( column + 1 < columns && current < last ) ?
+			 SCROLL_DOWN : SCROLL_NONE );
+	case KEY_UP:
+		return ( current >= columns ? SCROLL ( -( ( int ) columns ) ) :
+			 SCROLL_NONE );
+	case KEY_DOWN:
+		if ( ( current / columns ) == ( last / columns ) )
+			return SCROLL_NONE;
+		return SCROLL ( ( current + columns <= last ) ?
+				columns : ( last - current ) );
+	default:
+		return jump_scroll_key ( scroll, key );
+	}
+}
+#endif
 
 /**
  * Draw a numbered menu item
@@ -209,6 +238,12 @@ static int menu_loop ( struct menu_ui *ui, struct dynamic_item **selected ) {
 			ui->timeout = ui->retimeout;
 
 			/* Handle scroll keys */
+#ifdef GFX_UI
+			if ( ui->graphical && ui->dynui->gfx_grid )
+				move = menu_grid_key ( &ui->scroll, ui->columns,
+						       key );
+			else
+#endif
 			move = jump_scroll_key ( &ui->scroll, key );
 
 			/* Handle other keys */
@@ -322,7 +357,7 @@ int show_menu ( struct dynamic_ui *dynui, unsigned long timeout,
 
 	/* Initialise screen */
 #ifdef GFX_UI
-	rows = gfx_menu_begin ( dynui );
+	rows = gfx_menu_begin ( dynui, &ui.columns );
 	if ( rows ) {
 		ui.graphical = 1;
 		ui.scroll.rows = rows;

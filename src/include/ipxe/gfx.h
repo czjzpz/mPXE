@@ -26,12 +26,19 @@ struct gfx_menu_item {
 	struct pixel_buffer *icon;
 };
 
+struct gfx_boot_presentation {
+	const char *label;
+	const struct pixel_buffer *background;
+	const struct pixel_buffer *icon;
+};
+
 enum gfx_asset {
 	GFX_LOGO, GFX_BACKGROUND, GFX_ICONS, GFX_ASSET_COUNT,
 };
 
 #ifdef GFX_UI
 extern struct gfx_theme gfx_theme;
+extern const struct gfx_theme gfx_willow_theme;
 extern char gfx_name[64];
 extern int gfx_validate ( void *base, size_t aperture,
 			  const struct fbcon_geometry *pixel,
@@ -63,7 +70,8 @@ extern void gfx_text ( unsigned int x, unsigned int y, unsigned int width,
 extern void gfx_idle ( void );
 extern void gfx_splash ( const char *title );
 extern void gfx_status ( const char *text );
-extern unsigned int gfx_menu_begin ( struct dynamic_ui *menu );
+extern unsigned int gfx_menu_begin ( struct dynamic_ui *menu,
+				     unsigned int *columns );
 extern void gfx_menu_draw ( const struct jump_scroller *scroll,
 			    unsigned long timeout );
 extern void gfx_diagnostics ( void );
@@ -72,12 +80,17 @@ extern void gfx_job_key ( int key, unsigned long now );
 extern void gfx_job_update ( const struct job_progress *progress,
 			     unsigned long now );
 extern void gfx_job_end ( int rc );
+extern const struct gfx_boot_presentation *
+gfx_boot_presentation ( const struct gfx_boot_presentation *presentation );
+extern int gfx_boot_failure ( int rc );
 extern const struct pixel_buffer * gfx_asset_image ( enum gfx_asset slot );
 extern int gfx_asset_icon ( const char *name );
 extern int gfx_asset_load ( enum gfx_asset slot, const char *uri,
 			    int count, char **names );
 extern int gfx_load_menu_icon ( const char *uri, unsigned long duration,
 				struct pixel_buffer **pixels );
+extern int gfx_load_menu_background ( const char *uri, unsigned long duration,
+				      struct pixel_buffer **pixels );
 extern void gfx_assets_clear ( void );
 #else
 static inline void gfx_idle ( void ) {}
