@@ -133,8 +133,8 @@ INCDIRS		+= include .
 # Default build target: build the most common targets and print out a
 # helpfully suggestive message
 #
-ALL		:= bin/blib.a bin/ipxe.dsk bin/ipxe.lkrn bin/ipxe.iso \
-		   bin/ipxe.usb bin/ipxe.pxe bin/undionly.kpxe bin/rtl8139.rom \
+ALL		:= bin/blib.a bin/mpxe.dsk bin/mpxe.lkrn bin/mpxe.iso \
+		   bin/mpxe.usb bin/mpxe.pxe bin/undionly.kpxe bin/rtl8139.rom \
 		   bin/8086100e.mrom bin/80861209.rom bin/10500940.rom \
 		   bin/10222000.rom bin/10ec8139.rom bin/1af41000.rom \
 		   bin/8086100f.mrom bin/808610d3.mrom bin/15ad07b0.rom
@@ -143,18 +143,18 @@ all : $(ALL)
 	@$(ECHO) '==========================================================='
 	@$(ECHO)
 	@$(ECHO) 'To create a bootable floppy, type'
-	@$(ECHO) '    cat bin/ipxe.dsk > /dev/fd0'
+	@$(ECHO) '    cat bin/mpxe.dsk > /dev/fd0'
 	@$(ECHO) 'where /dev/fd0 is your floppy drive.  This will erase any'
 	@$(ECHO) 'data already on the disk.'
 	@$(ECHO)
 	@$(ECHO) 'To create a bootable USB key, type'
-	@$(ECHO) '    cat bin/ipxe.usb > /dev/sdX'
+	@$(ECHO) '    cat bin/mpxe.usb > /dev/sdX'
 	@$(ECHO) 'where /dev/sdX is your USB key, and is *not* a real hard'
 	@$(ECHO) 'disk on your system.  This will erase any data already on'
 	@$(ECHO) 'the USB key.'
 	@$(ECHO)
 	@$(ECHO) 'To create a bootable CD-ROM, burn the ISO image '
-	@$(ECHO) 'bin/ipxe.iso to a blank CD-ROM.'
+	@$(ECHO) 'bin/mpxe.iso to a blank CD-ROM.'
 	@$(ECHO)
 	@$(ECHO) 'These images contain drivers for all supported cards.  You'
 	@$(ECHO) 'can build more customised images, and ROM images, using'
@@ -172,12 +172,12 @@ everything :
 	$(Q)$(MAKE) --no-print-directory $(ALL) \
 		bin/3c509.rom bin/intel.rom bin/intel.mrom \
 		bin-x86_64-pcbios/8086100e.mrom bin-x86_64-pcbios/intel.rom \
-		bin-x86_64-pcbios/ipxe.usb bin-x86_64-pcbios/ipxe.pxe \
+		bin-x86_64-pcbios/mpxe.usb bin-x86_64-pcbios/mpxe.pxe \
 		bin-x86_64-pcbios/undionly.kpxe \
-		bin-i386-efi/ipxe.efi bin-i386-efi/ipxe.efidrv \
-		bin-i386-efi/ipxe.efirom \
-		bin-x86_64-efi/ipxe.efi bin-x86_64-efi/ipxe.efidrv \
-		bin-x86_64-efi/ipxe.efirom \
+		bin-i386-efi/mpxe.efi bin-i386-efi/mpxe.efidrv \
+		bin-i386-efi/mpxe.efirom \
+		bin-x86_64-efi/mpxe.efi bin-x86_64-efi/mpxe.efidrv \
+		bin-x86_64-efi/mpxe.efirom \
 		bin-i386-linux/tap.linux bin-x86_64-linux/tap.linux \
 		bin-i386-linux/tests.linux bin-x86_64-linux/tests.linux
 
@@ -244,7 +244,7 @@ version :
 
 ###############################################################################
 #
-# Predefined build shortcuts (for e.g. bin/ipxe.iso)
+# Predefined build shortcuts (for e.g. bin/mpxe.iso)
 
 # All drivers (defined on a per-platform basis)
 #
@@ -253,6 +253,10 @@ DRIVERS_ipxe	+=
 # All drivers (excluding USB network devices)
 #
 DRIVERS_ipxe-legacy = $(filter-out $(DRIVERS_usb_net),$(DRIVERS_ipxe))
+
+# mPXE targets use the same driver sets as the upstream target names.
+DRIVERS_mpxe	= $(DRIVERS_ipxe)
+DRIVERS_mpxe-legacy = $(DRIVERS_ipxe-legacy)
 
 # Raspberry Pi
 #

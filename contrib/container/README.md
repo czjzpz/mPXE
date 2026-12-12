@@ -15,11 +15,12 @@ and serves your menu, scripts, and assets via HTTP. It does not run DHCP.
    at `http://<server-ip>:8080/`. The complete directory is visible to clients.
 4. Configure your existing DHCP server to return this server's IPv4 address as
    the PXE next-server (DHCP option 66 / boot-server address) and choose the
-   boot filename according to client architecture: `ipxe.efi` (x86-64 UEFI),
+   boot filename according to client architecture: `mpxe.efi` (x86-64 UEFI),
    `snponly.efi` (x86-64 UEFI using firmware network drivers), or
    `undionly.kpxe` (legacy BIOS). The embedded bootstrap repeats DHCP and
    uses its next-server address to fetch `/bootstrap.ipxe` on TCP port 8080.
    Make sure the same next-server is supplied to that second DHCP request.
+   Existing DHCP configurations can still request `ipxe.efi`.
 
 The host must allow UDP 69 and the TFTP transfer ports, plus TCP 8080, and
 must not have another service using those ports. Host networking is intended

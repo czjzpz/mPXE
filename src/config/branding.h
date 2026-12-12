@@ -26,7 +26,7 @@ FILE_SECBOOT ( PERMITTED );
  *
  */
 #define PRODUCT_NAME ""
-#define PRODUCT_SHORT_NAME "iPXE"
+#define PRODUCT_SHORT_NAME "mPXE"
 #define PRODUCT_URI "https://ipxe.org"
 
 /*

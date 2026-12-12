@@ -267,6 +267,13 @@ SECUREBOOT	:= $(BIN_SECUREBOOT)
 secureboot :
 	@$(ECHO) $(SECUREBOOT)
 
+# Enable the graphical configuration on platforms with a graphics backend.
+ifeq ($(SECUREBOOT),)
+ifneq ($(filter $(ARCH)-$(PLATFORM),i386-pcbios x86_64-pcbios x86_64-efi),)
+CONFIG		?= graphical
+endif
+endif
+
 # Set cross-compilation prefix automatically if not specified
 ifeq ($(CROSS_COMPILE),)
 CROSS_COMPILE	:= $(CROSS_COMPILE_$(ARCH))
@@ -1630,19 +1637,19 @@ endif # defined(BIN)
 
 ifdef BIN
 
-REPOURL		:= https://github.com/ipxe/ipxe
+REPOURL		:= https://github.com/czjzpz/mPXE
 ifeq ($(EXTRAVERSION),)
 RELNAME		:= v$(firstword $(VERSION))
 CLMARKER	:= [$(RELNAME)]
-SRCNAME		:= ipxe-$(firstword $(VERSION))
+SRCNAME		:= mpxe-$(firstword $(VERSION))
 SRCURL		:= $(REPOURL)/archive/$(RELNAME)
 BINURL		:= $(REPOURL)/releases/download/$(RELNAME)
 else
 RELNAME		:=
 CLMARKER	:= [Unreleased]
-SRCNAME		:= ipxe
+SRCNAME		:= mpxe
 SRCURL		:= $(REPOURL)/archive/$(GITVERSION)
-BINURL		:= https://boot.ipxe.org
+BINURL		:= $(REPOURL)/releases/latest/download
 endif
 
 # Generate version number record
