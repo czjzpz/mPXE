@@ -43,10 +43,10 @@ dhcp
 chain --autofree http://boot.example.org/boot.mpxe
 ```
 
-This format requires firmware built with `CONFIG=graphical`. The firmware
-starts graphics when it opens the menu and uses the text console if graphics
-cannot start. You can also put the `chain` command in a bootstrap script after
-network setup. [Firmware build instructions](../contrib/gfx/README.md#build)
+Default mPXE builds for x86-64 UEFI and x86 PC BIOS support this format. The
+firmware starts graphics when it opens the menu and uses the text console if
+graphics cannot start. You can also put the `chain` command in a bootstrap
+script after network setup. [Firmware build instructions](../contrib/gfx/README.md#build)
 
 Use the arrow keys to move, Enter to run the selected entry, and Esc to cancel.
 In graphics mode, F2 opens diagnostics. If a boot attempt fails in Willow's

@@ -5,19 +5,18 @@ build on upstream iPXE commit `2a565762995e8c9267d9b883d257d79454b1adfa`.
 
 ## Build
 
-Use the standard firmware build tools plus Python 3 with Pillow and FreeType
-support. Run these commands from `src` to build the standard and graphical
-configurations.
+Graphics are enabled by default for x86-64 UEFI and x86 PC BIOS. Install
+Python 3 with Pillow and FreeType support alongside the standard firmware
+build tools. Run the following command from `src`.
 
 ```sh
-make bin-x86_64-efi/ipxe.efi bin-x86_64-efi/snponly.efi bin/undionly.kpxe
-make CONFIG=graphical bin-x86_64-efi/ipxe.efi bin-x86_64-efi/snponly.efi bin/undionly.kpxe
+make bin-x86_64-efi/mpxe.efi bin-x86_64-efi/snponly.efi bin/mpxe.pxe bin/undionly.kpxe
 ```
 
-Both configurations retain the same output names, including `ipxe.efi`. Keep
-separate build trees if you need both variants. Use
-`EMBED=../contrib/gfx/graphical.ipxe` or `EMBED=../contrib/gfx/stock.ipxe` to try
-the corresponding bootstrap.
+Use `CONFIG=` for a text-only build. Targets with the upstream `ipxe` name
+also work and use the same configuration as their `mpxe` counterparts.
+Use `EMBED=../contrib/gfx/graphical.ipxe` or `EMBED=../contrib/gfx/stock.ipxe`
+to try the corresponding bootstrap.
 
 The font generator checks the SHA-256 of the bundled Inter 4.1 TTF files.
 Use the same Pillow and FreeType versions when reproducing generated masks.

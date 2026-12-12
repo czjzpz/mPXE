@@ -28,18 +28,21 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v6
 
+      - name: Install font build dependency
+        run: dnf install -y python3-pillow
+
       - name: Build
         working-directory: src
         run: |
           make ${{ env.bindir }}/10ec8139.rom \
                ${{ env.bindir }}/8086100e.mrom \
-               ${{ env.bindir }}/ipxe.dsk \
-               ${{ env.bindir }}/ipxe.iso \
-               ${{ env.bindir }}/ipxe.lkrn \
-               ${{ env.bindir }}/ipxe.pxe \
-               ${{ env.bindir }}/ipxe.usb \
-               ${{ env.bindir }}/ipxe-legacy.lkrn \
-               ${{ env.bindir }}/ipxe-legacy.pxe \
+               ${{ env.bindir }}/mpxe.dsk \
+               ${{ env.bindir }}/mpxe.iso \
+               ${{ env.bindir }}/mpxe.lkrn \
+               ${{ env.bindir }}/mpxe.pxe \
+               ${{ env.bindir }}/mpxe.usb \
+               ${{ env.bindir }}/mpxe-legacy.lkrn \
+               ${{ env.bindir }}/mpxe-legacy.pxe \
                ${{ env.bindir }}/undionly.kpxe \
                ${{ env.bindir }}/errors
 
@@ -57,10 +60,10 @@ jobs:
           name: ${{ env.bindir }}
           if-no-files-found: error
           path: |
-            src/${{ env.bindir }}/ipxe.lkrn
-            src/${{ env.bindir }}/ipxe.pxe
-            src/${{ env.bindir }}/ipxe-legacy.lkrn
-            src/${{ env.bindir }}/ipxe-legacy.pxe
+            src/${{ env.bindir }}/mpxe.lkrn
+            src/${{ env.bindir }}/mpxe.pxe
+            src/${{ env.bindir }}/mpxe-legacy.lkrn
+            src/${{ env.bindir }}/mpxe-legacy.pxe
             src/${{ env.bindir }}/undionly.kpxe
             src/${{ env.bindir }}/errors
             src/${{ env.bindir }}/niclist.txt
@@ -86,9 +89,9 @@ jobs:
       - name: Build
         working-directory: src
         run: |
-          make ${{ env.bindir }}/ipxe.pf32 \
-               ${{ env.bindir }}/ipxe.lkrn \
-               ${{ env.bindir }}/ipxe.sbi \
+          make ${{ env.bindir }}/mpxe.pf32 \
+               ${{ env.bindir }}/mpxe.lkrn \
+               ${{ env.bindir }}/mpxe.sbi \
                ${{ env.bindir }}/errors
 
       - name: Upload
@@ -97,8 +100,8 @@ jobs:
           name: ${{ env.bindir }}
           if-no-files-found: error
           path: |
-            src/${{ env.bindir }}/ipxe.lkrn
-            src/${{ env.bindir }}/ipxe.sbi
+            src/${{ env.bindir }}/mpxe.lkrn
+            src/${{ env.bindir }}/mpxe.sbi
             src/${{ env.bindir }}/errors
 
   uefi:
@@ -124,13 +127,17 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v6
 
+      - name: Install font build dependency
+        if: matrix.arch == 'x86_64'
+        run: dnf install -y python3-pillow
+
       - name: Build
         working-directory: src
         run: |
-          make ${{ env.bindir }}/ipxe.efi \
-               ${{ env.bindir }}/ipxe.iso \
-               ${{ env.bindir }}/ipxe.usb \
-               ${{ env.bindir }}/ipxe-legacy.efi \
+          make ${{ env.bindir }}/mpxe.efi \
+               ${{ env.bindir }}/mpxe.iso \
+               ${{ env.bindir }}/mpxe.usb \
+               ${{ env.bindir }}/mpxe-legacy.efi \
                ${{ env.bindir }}/snponly.efi \
                ${{ env.bindir }}/errors
 
@@ -140,8 +147,8 @@ jobs:
           name: ${{ env.bindir }}
           if-no-files-found: error
           path: |
-            src/${{ env.bindir }}/ipxe.efi
-            src/${{ env.bindir }}/ipxe-legacy.efi
+            src/${{ env.bindir }}/mpxe.efi
+            src/${{ env.bindir }}/mpxe-legacy.efi
             src/${{ env.bindir }}/snponly.efi
             src/${{ env.bindir }}/errors
 
@@ -319,7 +326,7 @@ jobs:
       - name: Build
         working-directory: src
         run: |
-          make ${{ env.bindir }}/ipxe.linux \
+          make ${{ env.bindir }}/mpxe.linux \
                ${{ env.bindir }}/tests.linux \
                ${{ env.bindir }}/slowtests.linux \
                ${{ env.bindir }}/errors
@@ -330,7 +337,7 @@ jobs:
           name: ${{ env.bindir }}
           if-no-files-found: error
           path: |
-            src/${{ env.bindir }}/ipxe.linux
+            src/${{ env.bindir }}/mpxe.linux
             src/${{ env.bindir }}/tests.linux
             src/${{ env.bindir }}/slowtests.linux
             src/${{ env.bindir }}/errors
@@ -404,40 +411,40 @@ jobs:
       sbbinaries: >-
         bin-${ARCH}-efi-sb/ipxe.efi
       srvbinaries: >-
-        bin-arm32-efi/ipxe.efi
-        bin-arm32-efi/ipxe-legacy.efi
+        bin-arm32-efi/mpxe.efi
+        bin-arm32-efi/mpxe-legacy.efi
         bin-arm32-efi/snponly.efi
-        bin-arm64-efi/ipxe.efi
-        bin-arm64-efi/ipxe-legacy.efi
+        bin-arm64-efi/mpxe.efi
+        bin-arm64-efi/mpxe-legacy.efi
         bin-arm64-efi/snponly.efi
         bin-arm64-efi-sb/ipxe.efi
         bin-arm64-efi-sb/snponly.efi
-        bin-i386-efi/ipxe.efi
-        bin-i386-efi/ipxe-legacy.efi
+        bin-i386-efi/mpxe.efi
+        bin-i386-efi/mpxe-legacy.efi
         bin-i386-efi/snponly.efi
-        bin-i386-pcbios/ipxe.pxe
-        bin-i386-pcbios/ipxe-legacy.pxe
+        bin-i386-pcbios/mpxe.pxe
+        bin-i386-pcbios/mpxe-legacy.pxe
         bin-i386-pcbios/undionly.kpxe
-        bin-loong64-efi/ipxe.efi
-        bin-loong64-efi/ipxe-legacy.efi
+        bin-loong64-efi/mpxe.efi
+        bin-loong64-efi/mpxe-legacy.efi
         bin-loong64-efi/snponly.efi
         bin-loong64-efi-sb/ipxe.efi
         bin-loong64-efi-sb/snponly.efi
-        bin-riscv32-efi/ipxe.efi
-        bin-riscv32-efi/ipxe-legacy.efi
+        bin-riscv32-efi/mpxe.efi
+        bin-riscv32-efi/mpxe-legacy.efi
         bin-riscv32-efi/snponly.efi
-        bin-riscv64-efi/ipxe.efi
-        bin-riscv64-efi/ipxe-legacy.efi
+        bin-riscv64-efi/mpxe.efi
+        bin-riscv64-efi/mpxe-legacy.efi
         bin-riscv64-efi/snponly.efi
         bin-riscv64-efi-sb/ipxe.efi
         bin-riscv64-efi-sb/snponly.efi
-        bin-x86_64-efi/ipxe.efi
-        bin-x86_64-efi/ipxe-legacy.efi
+        bin-x86_64-efi/mpxe.efi
+        bin-x86_64-efi/mpxe-legacy.efi
         bin-x86_64-efi/snponly.efi
         bin-x86_64-efi-sb/ipxe.efi
         bin-x86_64-efi-sb/snponly.efi
-        bin-x86_64-pcbios/ipxe.pxe
-        bin-x86_64-pcbios/ipxe-legacy.pxe
+        bin-x86_64-pcbios/mpxe.pxe
+        bin-x86_64-pcbios/mpxe-legacy.pxe
         bin-x86_64-pcbios/undionly.kpxe
     steps:
 
@@ -456,13 +463,13 @@ jobs:
           #!ipxe
           echo
           prompt --key 0x02 --timeout 2000 \
-              Press Ctrl-B for the iPXE command line... \
+              Press Ctrl-B for the mPXE command line... \
               && shell || autoboot
           EOF
 
       - name: ISO + USB
         run: |
-          for DRIVERS in ipxe ipxe-legacy ; do
+          for DRIVERS in mpxe mpxe-legacy ; do
               ./src/util/genfsimg -o ${DRIVERS}.iso ${{ env.fsbinaries }}
               ./src/util/genfsimg -o ${DRIVERS}.usb -s autoexec.ipxe \
                                   ${{ env.fsbinaries }}
@@ -479,7 +486,7 @@ jobs:
 
       - name: Server
         run: |
-          ./src/util/gensrvimg -o ipxeboot.tar.gz ${{ env.efishims }} \
+          ./src/util/gensrvimg -d mpxeboot -o mpxeboot.tar.gz ${{ env.efishims }} \
               ${{ env.srvbinaries }}
 
       - name: Upload
@@ -488,10 +495,10 @@ jobs:
           name: bin-combi
           if-no-files-found: error
           path: |
-            ipxe.iso
-            ipxe.usb
-            ipxe-legacy.iso
-            ipxe-legacy.usb
+            mpxe.iso
+            mpxe.usb
+            mpxe-legacy.iso
+            mpxe-legacy.usb
             ipxe-arm64-sb.iso
             ipxe-arm64-sb.usb
             ipxe-loong64-sb.iso
@@ -500,7 +507,7 @@ jobs:
             ipxe-riscv64-sb.usb
             ipxe-x86_64-sb.iso
             ipxe-x86_64-sb.usb
-            ipxeboot.tar.gz
+            mpxeboot.tar.gz
 
   version:
     name: Version
@@ -612,9 +619,9 @@ jobs:
           gh release create "${{ github.ref_name }}" --verify-tag --draft \
               --title "$(cat version/relname.txt)" \
               --notes-file version/relnotes.md \
-              bin-combi/ipxe.iso bin-combi/ipxe.usb \
+              bin-combi/mpxe.iso bin-combi/mpxe.usb \
               bin-combi/ipxe-arm64-sb.iso bin-combi/ipxe-arm64-sb.usb \
               bin-combi/ipxe-loong64-sb.iso bin-combi/ipxe-loong64-sb.usb \
               bin-combi/ipxe-riscv64-sb.iso bin-combi/ipxe-riscv64-sb.usb \
               bin-combi/ipxe-x86_64-sb.iso bin-combi/ipxe-x86_64-sb.usb \
-              bin-combi/ipxeboot.tar.gz
+              bin-combi/mpxeboot.tar.gz
