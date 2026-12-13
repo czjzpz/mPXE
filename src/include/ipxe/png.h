@@ -155,6 +155,9 @@ struct png_palette {
 /** Maximum number of PNG palette entries */
 #define PNG_PALETTE_COUNT 256
 
+/** PNG transparency chunk type */
+#define PNG_TYPE_TRNS PNG_TYPE ( 't', 'R', 'N', 'S' )
+
 /** PNG image data chunk type */
 #define PNG_TYPE_IDAT PNG_TYPE ( 'I', 'D', 'A', 'T' )
 
@@ -178,6 +181,6 @@ enum png_basic_filter_type {
 extern struct image_type png_image_type __image_type ( PROBE_NORMAL );
 extern int png_pixbuf_bounded ( struct image *image, struct pixel_buffer **pixbuf,
 				unsigned int width, unsigned int height,
-				size_t decoded, size_t scratch );
+				size_t decoded, size_t scratch, int alpha );
 
 #endif /* _IPXE_PNG_H */

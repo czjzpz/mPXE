@@ -44,6 +44,7 @@ FILE_SECBOOT ( PERMITTED );
 struct png_limits {
 	unsigned int width, height;
 	size_t decoded, scratch;
+	int alpha;
 };
 
 /** PNG context */
@@ -65,6 +66,14 @@ struct png_context {
 	unsigned int passes;
 	/** Palette, in iPXE's pixel buffer format */
 	uint32_t palette[PNG_PALETTE_COUNT];
+	/** Optional indexed alpha values (missing entries are opaque) */
+	const uint8_t *palette_alpha;
+	/** Number of indexed alpha values */
+	size_t palette_alpha_len;
+	/** Optional transparent grayscale or RGB sample */
+	uint16_t transparent[3];
+	/** Transparent colour is defined */
+	int has_transparent_colour;
 
 	/** Decompression buffer for raw PNG data */
 	struct deflate_chunk raw;
@@ -355,6 +364,39 @@ static int png_palette ( struct image *image, struct png_context *png,
 		len -= sizeof ( *palette );
 	}
 
+	return 0;
+}
+
+/**
+ * Handle PNG transparency chunk
+ *
+ * @v image		PNG image
+ * @v png		PNG context
+ * @v len		Chunk length
+ * @ret rc		Return status code
+ */
+static int png_transparency ( struct image *image, struct png_context *png,
+			      size_t len ) {
+	const uint8_t *data = ( image->data + png->offset );
+	unsigned int count, i;
+
+	if ( ! ( png->limits && png->limits->alpha ) )
+		return 0;
+	if ( ! png->pixbuf || ( png->colour_type & PNG_COLOUR_TYPE_ALPHA ) )
+		return -EINVAL;
+	if ( png->colour_type & PNG_COLOUR_TYPE_PALETTE ) {
+		if ( len > PNG_PALETTE_COUNT )
+			return -EINVAL;
+		png->palette_alpha = data;
+		png->palette_alpha_len = len;
+		return 0;
+	}
+	count = ( ( png->colour_type & PNG_COLOUR_TYPE_RGB ) ? 3 : 1 );
+	if ( len != ( count * 2 ) )
+		return -EINVAL;
+	for ( i = 0 ; i < count ; i++ )
+		png->transparent[i] = ( ( data[2 * i] << 8 ) | data[2 * i + 1] );
+	png->has_transparent_colour = 1;
 	return 0;
 }
 
@@ -690,8 +732,11 @@ static void png_pixels_pass ( struct image *image,
 	unsigned int value;
 	uint8_t current = 0;
 	uint32_t pixel;
+	unsigned int sample;
+	int transparent;
+	int premultiplied = png->pixbuf->premultiplied;
 
-	/* We only ever use the top byte of 16-bit pixels.  Model this
+	/* Use the high byte of 16-bit pixels for 8-bit output.  Model this
 	 * as a bit depth of 8 with a stride of more than one.
 	 */
 	depth = png->depth;
@@ -721,6 +766,8 @@ static void png_pixels_pass ( struct image *image,
 		pixbuf_index = pixbuf_y_index;
 		for ( x = 0 ; x < interlace->width ; x++ ) {
 
+			transparent = png->has_transparent_colour;
+
 			/* Extract sample value */
 			for ( c = 0 ; c < png->channels ; c++ ) {
 
@@ -735,6 +782,13 @@ static void png_pixels_pass ( struct image *image,
 
 				/* Extract sample value */
 				channel[c] = ( current >> ( 8 - depth ) );
+				if ( transparent ) {
+					/* Match colour keys at the original depth. */
+					sample = channel[c];
+					if ( data_stride == 2 )
+						sample = ( ( sample << 8 ) | data[-1] );
+					transparent = ( sample == png->transparent[c] );
+				}
 			}
 
 			/* Convert to native pixel format */
@@ -742,12 +796,25 @@ static void png_pixels_pass ( struct image *image,
 
 				/* Indexed */
 				pixel = png->palette[channel[0]];
+				if ( premultiplied ) {
+					alpha = ( channel[0] < png->palette_alpha_len ?
+						  png->palette_alpha[channel[0]] : 255 );
+					for ( c = 0 ; c < 24 ; c += 8 ) {
+						raw = ( ( pixel >> c ) & 255 );
+						value = png_pixel ( raw, alpha, 255 );
+						pixel = ( ( pixel & ~( 0xffU << c ) ) |
+							  ( value << c ) );
+					}
+					pixel |= ( alpha << 24 );
+				}
 
 			} else {
 
 				/* Determine alpha value */
 				alpha = ( has_alpha ?
 					  channel[ png->channels - 1 ] : max );
+				if ( transparent )
+					alpha = 0;
 
 				/* Convert to RGB value */
 				pixel = 0;
@@ -757,6 +824,8 @@ static void png_pixels_pass ( struct image *image,
 					assert ( value <= 255 );
 					pixel = ( ( pixel << 8 ) | value );
 				}
+				if ( premultiplied )
+					pixel |= ( png_pixel ( max, alpha, max ) << 24 );
 			}
 
 			/* Store pixel */
@@ -843,6 +912,7 @@ static int png_image_end ( struct image *image, struct png_context *png,
 		return rc;
 
 	/* Fill pixel buffer */
+	png->pixbuf->premultiplied = ( png->limits && png->limits->alpha );
 	png_pixels ( image, png );
 
 	return 0;
@@ -868,6 +938,7 @@ struct png_chunk_handler {
 static struct png_chunk_handler png_chunk_handlers[] = {
 	{ htonl ( PNG_TYPE_IHDR ), png_image_header },
 	{ htonl ( PNG_TYPE_PLTE ), png_palette },
+	{ htonl ( PNG_TYPE_TRNS ), png_transparency },
 	{ htonl ( PNG_TYPE_IDAT ), png_image_data },
 	{ htonl ( PNG_TYPE_IEND ), png_image_end },
 };
@@ -1023,8 +1094,14 @@ static int png_pixbuf ( struct image *image, struct pixel_buffer **pixbuf ) {
 
 int png_pixbuf_bounded ( struct image *image, struct pixel_buffer **pixbuf,
 			 unsigned int width, unsigned int height,
-			 size_t decoded, size_t scratch ) {
-	const struct png_limits limits = { width, height, decoded, scratch };
+			 size_t decoded, size_t scratch, int alpha ) {
+	const struct png_limits limits = {
+		.width = width,
+		.height = height,
+		.decoded = decoded,
+		.scratch = scratch,
+		.alpha = alpha,
+	};
 	int rc;
 
 	if ( ( rc = png_probe ( image ) ) != 0 )

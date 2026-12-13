@@ -21,8 +21,10 @@ struct pixel_buffer {
 	unsigned int width;
 	/** Height */
 	unsigned int height;
-	/** 32-bit (8:8:8:8) xRGB pixel data, in host-endian order */
+	/** 32-bit xRGB or premultiplied ARGB pixels, in host-endian order */
 	uint32_t *data;
+	/** Pixels contain premultiplied alpha */
+	int premultiplied;
 	/** Total number of pixels */
 	unsigned int pixels;
 	/** Total length */
