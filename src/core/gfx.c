@@ -182,29 +182,6 @@ void gfx_fill ( unsigned int x, unsigned int y, unsigned int w,
 	}
 }
 
-void gfx_blit ( const struct pixel_buffer *src, unsigned int sx,
-		unsigned int sy, unsigned int sw, unsigned int sh,
-		unsigned int x, unsigned int y, unsigned int w,
-		unsigned int h ) {
-	unsigned int width = w, height = h;
-	unsigned int row, col;
-	const uint32_t *in;
-	uint8_t *out;
-	size_t bytes;
-
-	if ( ! src || ! sw || ! sh || sx >= src->width || sy >= src->height ||
-	     sw > ( src->width - sx ) || sh > ( src->height - sy ) ||
-	     ! gfx_clip ( x, y, &w, &h ) )
-		return;
-	bytes = surface->pixel->len;
-	for ( row = 0 ; row < h ; row++ ) {
-		in = &src->data[( sy + ( row * sh / height ) ) * src->width + sx];
-		out = gfx_pixel ( x, y + row );
-		for ( col = 0 ; col < w ; col++, out += bytes )
-			gfx_write ( out, gfx_pack ( in[col * sw / width] ), bytes );
-	}
-}
-
 static uint32_t gfx_blend ( uint32_t fg, uint32_t bg, unsigned int a ) {
 	unsigned int b = ( 255 - a );
 	uint32_t result = 0;
@@ -215,6 +192,73 @@ static uint32_t gfx_blend ( uint32_t fg, uint32_t bg, unsigned int a ) {
 			      ( ( ( bg >> shift ) & 255 ) * b ) ) / 255 ) << shift;
 	}
 	return result;
+}
+
+/* Average a box of premultiplied pixels when shrinking an icon. */
+static uint32_t gfx_icon_sample ( const uint32_t *src, unsigned int stride,
+				  unsigned int width, unsigned int height ) {
+	unsigned int sums[4] = { 0 };
+	unsigned int count = ( width * height );
+	unsigned int row, col, channel;
+	uint32_t pixel = 0, sample;
+
+	if ( count == 1 )
+		return *src;
+	for ( row = 0 ; row < height ; row++ ) {
+		for ( col = 0 ; col < width ; col++ ) {
+			sample = src[row * stride + col];
+			for ( channel = 0 ; channel < 4 ; channel++ )
+				sums[channel] += ( ( sample >> ( 8 * channel ) ) & 255 );
+		}
+	}
+	for ( channel = 0 ; channel < 4 ; channel++ )
+		pixel |= ( ( sums[channel] + count / 2 ) / count ) << ( 8 * channel );
+	return pixel;
+}
+
+void gfx_blit ( const struct pixel_buffer *src, unsigned int sx,
+		unsigned int sy, unsigned int sw, unsigned int sh,
+		unsigned int x, unsigned int y, unsigned int w,
+		unsigned int h ) {
+	unsigned int width = w, height = h;
+	unsigned int row, col, top, bottom, left, right;
+	unsigned int sample_width, sample_height, alpha;
+	uint32_t pixel, bg;
+	const uint32_t *in;
+	uint8_t *out;
+	size_t bytes;
+
+	if ( ! src || ! sw || ! sh || sx >= src->width || sy >= src->height ||
+	     sw > ( src->width - sx ) || sh > ( src->height - sy ) ||
+	     ! gfx_clip ( x, y, &w, &h ) )
+		return;
+	bytes = surface->pixel->len;
+	for ( row = 0 ; row < h ; row++ ) {
+		top = ( row * sh / height );
+		bottom = ( ( row + 1 ) * sh / height );
+		sample_height = ( bottom > top ? bottom - top : 1 );
+		in = &src->data[( sy + top ) * src->width + sx];
+		out = gfx_pixel ( x, y + row );
+		for ( col = 0 ; col < w ; col++, out += bytes ) {
+			left = ( col * sw / width );
+			pixel = in[left];
+			if ( src->premultiplied ) {
+				right = ( ( col + 1 ) * sw / width );
+				sample_width = ( right > left ? right - left : 1 );
+				pixel = gfx_icon_sample ( in + left, src->width,
+							  sample_width, sample_height );
+				alpha = ( pixel >> 24 );
+				if ( ! alpha )
+					continue;
+				if ( alpha < 255 ) {
+					bg = 0;
+					memcpy ( &bg, out, bytes );
+					pixel += gfx_blend ( 0, gfx_unpack ( bg ), alpha );
+				}
+			}
+			gfx_write ( out, gfx_pack ( pixel ), bytes );
+		}
+	}
 }
 
 void gfx_alpha ( unsigned int x, unsigned int y, unsigned int w,

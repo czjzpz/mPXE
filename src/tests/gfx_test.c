@@ -5,6 +5,7 @@ FILE_LICENCE ( GPL2_OR_LATER_OR_UBDL );
 #if defined ( GFX_UI ) && defined ( PLATFORM_linux )
 #include <string.h>
 #include <ipxe/fbcon.h>
+#include <ipxe/pixbuf.h>
 #include <ipxe/test.h>
 #include <ipxe/xferbuf.h>
 
@@ -16,6 +17,13 @@ static void gfx_test_exec ( void ) {
 	struct fbcon_geometry geometry = { 800, 600, 4, TEST_STRIDE };
 	struct fbcon_colour_map map = { 0, 0, 0, 16, 8, 0 };
 	struct fbcon fbcon = { .start = pixels, .pixel = &geometry, .map = &map };
+	uint32_t icon_data[] = { 0, 0xffff0000, 0, 0 };
+	struct pixel_buffer icon = {
+		.width = 4,
+		.height = 1,
+		.data = icon_data,
+		.premultiplied = 1,
+	};
 	struct xfer_buffer download = { .limit = 8 };
 	const size_t last = ( 599 * TEST_STRIDE + 799 * 4 );
 	const uint8_t mask = 0x80;
@@ -39,6 +47,12 @@ static void gfx_test_exec ( void ) {
 	gfx_alpha ( 0, 0, 2, 1, 2, 0xffffff, &mask );
 	ok ( pixels[0] == 0 && pixels[4] == 136 && pixels[5] == 136 &&
 	     pixels[6] == 136 );
+
+	/* Shrinking averages the opaque pixel with its transparent neighbour. */
+	gfx_fill ( 0, 0, 2, 1, 0x0000ff );
+	gfx_blit ( &icon, 0, 0, 4, 1, 0, 0, 2, 1 );
+	ok ( pixels[0] == 128 && pixels[1] == 0 && pixels[2] == 127 );
+	ok ( pixels[4] == 0 && pixels[5] == 0 && pixels[6] == 255 );
 
 	geometry.len = 2;
 	map = ( struct fbcon_colour_map ) { 3, 2, 3, 11, 5, 0 };

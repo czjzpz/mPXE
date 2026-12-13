@@ -89,7 +89,10 @@ downloads in that script.
 | PNG asset | Maximum dimensions | Maximum file size |
 | --- | --- | --- |
 | Background | 960 × 540 pixels | 512 KiB |
-| Icon | 64 × 64 pixels | 64 KiB |
+| Icon | 128 × 128 pixels | 192 KiB |
+
+PNG icons can have fully transparent or partially transparent pixels. Willow
+scales icons to fit their tiles and preserves the image's aspect ratio.
 
 The wallpaper loads first, followed by the icons in entry order. All assets
 share a five-second download window. Missing, oversized, or unreadable images

@@ -200,6 +200,7 @@ static void gfx_grid_tile ( const struct jump_scroller *scroll,
 	unsigned int x = ( grid.x + ( offset % grid.columns ) * pitch );
 	unsigned int y = ( grid.y + ( offset / grid.columns ) * pitch );
 	unsigned int size = ( grid.tile >= 190 ? 20 : 18 );
+	unsigned int icon_size = ( presentation->icon ? grid.tile / 2 : 64 );
 	unsigned int label_width = ( grid.tile - 20 );
 	unsigned int label_y = ( y + grid.tile - 40 );
 	unsigned int dots;
@@ -212,8 +213,8 @@ static void gfx_grid_tile ( const struct jump_scroller *scroll,
 	} else {
 		gfx_willow_box ( x, y, grid.tile, grid.tile, gfx_theme.surface );
 	}
-	gfx_willow_icon ( presentation->icon, x + ( grid.tile - 64 ) / 2,
-			  y + ( grid.tile - 64 ) / 2 - 10, 64 );
+	gfx_willow_icon ( presentation->icon, x + ( grid.tile - icon_size ) / 2,
+			  y + ( grid.tile - icon_size ) / 2 - 10, icon_size );
 	if ( gfx_measure ( size, 0, item->text ) <= label_width ) {
 		gfx_center ( x + 10, label_y, label_width, size, 0,
 			     gfx_theme.text, item->text );

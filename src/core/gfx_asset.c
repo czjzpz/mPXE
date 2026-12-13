@@ -17,6 +17,9 @@ FILE_SECBOOT ( PERMITTED );
 #define GFX_ENCODED_LIMIT ( 512 * 1024 )
 #define GFX_DECODED_LIMIT ( 3 * 1024 * 1024 )
 #define GFX_SCRATCH_LIMIT ( 3 * 1024 * 1024 )
+#define GFX_MENU_ICON_SIZE 128
+#define GFX_MENU_ICON_ENCODED_LIMIT ( 192 * 1024 )
+#define GFX_MENU_ICON_SCRATCH_LIMIT ( 160 * 1024 )
 #define GFX_ICON_COUNT 32
 #define GFX_ICON_NAME 64
 
@@ -82,14 +85,16 @@ static int gfx_asset_download ( const char *address, size_t limit,
 static int gfx_load_png ( const char *address, unsigned long duration,
 			  size_t encoded, unsigned int width,
 			  unsigned int height, size_t decoded,
-			  size_t scratch, struct pixel_buffer **pixels ) {
+			  size_t scratch, int alpha,
+			  struct pixel_buffer **pixels ) {
 	struct image *image;
 	int rc;
 
 	rc = gfx_asset_download ( address, encoded, duration, &image );
 	if ( rc )
 		return rc;
-	rc = png_pixbuf_bounded ( image, pixels, width, height, decoded, scratch );
+	rc = png_pixbuf_bounded ( image, pixels, width, height, decoded,
+				  scratch, alpha );
 	image_put ( image );
 	return rc;
 }
@@ -97,15 +102,18 @@ static int gfx_load_png ( const char *address, unsigned long duration,
 /** Download a small, optional PNG for a structured menu item. */
 int gfx_load_menu_icon ( const char *address, unsigned long duration,
 			 struct pixel_buffer **pixels ) {
-	return gfx_load_png ( address, duration, 64 * 1024, 64, 64,
-			      64 * 64 * 4, 64 * 1024, pixels );
+	return gfx_load_png ( address, duration, GFX_MENU_ICON_ENCODED_LIMIT,
+			      GFX_MENU_ICON_SIZE, GFX_MENU_ICON_SIZE,
+			      GFX_MENU_ICON_SIZE * GFX_MENU_ICON_SIZE *
+			      sizeof ( uint32_t ), GFX_MENU_ICON_SCRATCH_LIMIT,
+			      1, pixels );
 }
 
 /** Download an optional wallpaper scoped to a structured menu. */
 int gfx_load_menu_background ( const char *address, unsigned long duration,
 			       struct pixel_buffer **pixels ) {
 	return gfx_load_png ( address, duration, GFX_ENCODED_LIMIT, 960, 540,
-			      GFX_DECODED_LIMIT, GFX_SCRATCH_LIMIT, pixels );
+			      GFX_DECODED_LIMIT, GFX_SCRATCH_LIMIT, 0, pixels );
 }
 
 int gfx_asset_load ( enum gfx_asset slot, const char *address,
@@ -138,7 +146,7 @@ int gfx_asset_load ( enum gfx_asset slot, const char *address,
 	}
 	rc = gfx_load_png ( address, 5 * TICKS_PER_SEC, GFX_ENCODED_LIMIT,
 			    dimensions[slot][0], dimensions[slot][1], budget,
-			    GFX_SCRATCH_LIMIT, &pixels );
+			    GFX_SCRATCH_LIMIT, ( slot == GFX_ICONS ), &pixels );
 	if ( rc )
 		return rc;
 
